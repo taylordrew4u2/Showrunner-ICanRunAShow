@@ -66,3 +66,31 @@ describe('what the post screen says is not tagged', () => {
     expect(html).toContain('Copy tags (1)');
   });
 });
+
+describe('what the post screen says about a host who is also a surprise guest', () => {
+  const withheldNote = (html: string) => /<p class="announce__withheld">.*?<span>(.*?)<\/span><\/p>/s.exec(html)?.[1] ?? null;
+  const secret = { id: 'g1', name: 'Secret', surpriseGuest: true };
+
+  it('names them as host without saying they were left off or have no handle', () => {
+    const html = render({ venueSocial: '@thecellarroom', host: 'Secret', performers: [secret] });
+    expect(html).toContain('Hosted by Secret');
+    expect(withheldNote(html)).toBeNull();
+    expect(note(html)).toBeNull();
+  });
+
+  it('says the same for someone marked hosting on the older hosts list', () => {
+    const html = render({ venueSocial: '@thecellarroom', hosts: [{ id: 'h1', name: ' secret ', isHosting: true }], performers: [secret] });
+    expect(html).toContain('Hosted by secret');
+    expect(withheldNote(html)).toBeNull();
+    expect(note(html)).toBeNull();
+  });
+
+  it('still says who else was left off', () => {
+    const html = render({
+      venueSocial: '@thecellarroom', host: 'Secret',
+      performers: [secret, { id: 'g2', name: 'Rae Sun', surpriseGuest: true }],
+    });
+    expect(withheldNote(html)).toBe('Left off as a surprise guest: Rae Sun.');
+    expect(note(html)).toBeNull();
+  });
+});
