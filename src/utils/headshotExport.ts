@@ -1,4 +1,5 @@
-import type { Performer, PotentialComic } from '../types';
+import type { Performer, PotentialComic, Show } from '../types';
+import { isSurpriseGuest } from './surpriseGuests';
 import { showHosts, type HostFields } from './showHosts';
 import { dataUrlToBytes } from './media';
 import { isMediaRef, resolveMediaUrl } from './mediaStore';
@@ -47,19 +48,41 @@ export function countHeadshots(performers: Performer[]): number {
   return performers.filter(hasHeadshot).length;
 }
 
+/** A name as it is matched between a show and the Rolodex: whatever the case or the spacing. */
+const nameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** What hostHeadshots reads off a show: who is hosting, and who is booked. */
+type HostedShow = HostFields & Partial<Pick<Show, 'hosts' | 'performers' | 'artists'>>;
+
 /**
  * The hosts' faces, as people the pack can carry.
  *
- * A host is a name in the Host fields, with no photo of their own: the photo
- * is the one on their Rolodex entry, for a host picked from it. A host who was
- * only typed in has none to give, unless they are also on the bill, where
- * their photo already is.
+ * A host is a name in the Host fields, with no photo of their own, so the
+ * photo is looked for wherever one is kept for them: the Rolodex entry they
+ * were picked from; failing that the one entry with their name, for a host
+ * who was only typed in; failing that their own booking on this show, as a
+ * performer or an artist. Never a surprise guest's booking: a host who shares
+ * a guest's name is not handed their face, as the post does not hand them
+ * their handle. With nobody in the Host fields, whoever is marked hosting on
+ * the older hosts list, as the post reads them.
  */
-export function hostHeadshots(show: HostFields, comics: readonly PotentialComic[] = []): Performer[] {
+export function hostHeadshots(show: HostedShow, comics: readonly PotentialComic[] = []): Performer[] {
+  const named = showHosts(show).map((host) => ({ id: `host:${host.slot}`, name: host.name, comicId: host.comicId }));
+  const hosting: { id: string; name: string; comicId?: string }[] = named.length > 0
+    ? named
+    : (show.hosts ?? []).filter((host) => host.isHosting && host.name.trim()).map((host) => ({ id: `host:${host.id}`, name: host.name.trim() }));
+  const booked = [...(show.performers ?? []), ...(show.artists ?? [])].filter((person) => !isSurpriseGuest(person));
   const faces: Performer[] = [];
-  for (const host of showHosts(show)) {
-    const photo = host.comicId ? comics.find((comic) => comic.id === host.comicId)?.photo?.trim() : undefined;
-    if (photo) faces.push({ id: `host:${host.slot}`, name: host.name, photo, comicId: host.comicId });
+  for (const host of hosting) {
+    const key = nameKey(host.name);
+    const sameName = comics.filter((comic) => nameKey(comic.name) === key);
+    const entries = [
+      host.comicId ? comics.find((comic) => comic.id === host.comicId) : undefined,
+      sameName.length === 1 ? sameName[0] : undefined,
+    ];
+    const entry = entries.find((comic) => comic?.photo?.trim());
+    const photo = entry?.photo?.trim() ?? booked.find((person) => nameKey(person.name) === key && person.photo?.trim())?.photo?.trim();
+    if (photo) faces.push({ id: host.id, name: host.name, photo, ...(entry ? { comicId: entry.id } : host.comicId ? { comicId: host.comicId } : {}) });
   }
   return faces;
 }
@@ -71,10 +94,10 @@ export function hostHeadshots(show: HostFields, comics: readonly PotentialComic[
  * "Performer 3" is still the third act.
  */
 export function withHostHeadshots(people: Performer[], hosts: Performer[] = []): Performer[] {
-  const pictured = new Set(people.filter(hasHeadshot).map((person) => person.name.trim().toLowerCase()));
+  const pictured = new Set(people.filter(hasHeadshot).map((person) => nameKey(person.name)));
   const added: Performer[] = [];
   for (const host of hosts) {
-    const key = host.name.trim().toLowerCase();
+    const key = nameKey(host.name);
     if (!hasHeadshot(host) || pictured.has(key)) continue;
     pictured.add(key);
     added.push(host);

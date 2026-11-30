@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { emptyState, installFakeApi } from './support/fake-api.mjs';
-import { createShow, signUpAndOnboard } from './support/app';
+import { createShow, gotoTab, openSection, signUpAndOnboard } from './support/app';
 
 /**
  * Every face on the bill, in one download.
@@ -93,4 +93,55 @@ test('every headshot on a show downloads as one zip, each file named after the p
   // Everything came through, so there is nothing to report.
   await expect(button).toBeEnabled();
   await expect(page.locator('.headshot-export__note')).toHaveCount(0);
+});
+
+test('the host’s headshot comes down with the bill’s, from the photo on file for them', async ({ page, context }) => {
+  await installFakeApi(context, emptyState());
+  await signUpAndOnboard(page);
+
+  const addWithPhoto = async (name: string, color: string) => {
+    await page.getByLabel('Performer name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+    await expect(page.locator('.section-list')).toContainText(name);
+    await page.getByRole('button', { name: `Open ${name}'s profile`, exact: true }).click();
+    const drawer = page.locator('.perf-drawer');
+    const panel = drawer.getByRole('region', { name: 'Headshot', exact: true });
+    await panel.getByLabel('Choose headshot file', { exact: true }).setInputFiles({
+      name: 'headshot.png', mimeType: 'image/png', buffer: await pngOf(page, color),
+    });
+    await expect(panel.locator('.headshot__image')).toBeVisible();
+    await drawer.locator('.perf-profile__back').click();
+  };
+
+  // Mona plays one night, which is how her photo comes to be on file.
+  await createShow(page, 'Early Set');
+  await addWithPhoto('Mona Sable', '#bd7188');
+  await expect(page.locator('.sync-status--saved')).toBeVisible();
+
+  // She hosts another, typed into the Host field by name. She is not on its bill.
+  await gotoTab(page, 'Shows');
+  await createShow(page, 'Late Set');
+  await addWithPhoto('Dev Okonjo', '#487eb0');
+  await expect(page.getByRole('button', { name: 'Download 1 headshot', exact: true })).toBeVisible();
+  await openSection(page, 'Basic Info');
+  await page.locator('#show-host-input').fill('Mona Sable');
+  await page.locator('#show-host-input').blur();
+  await expect(page.locator('.sync-status--saved')).toBeVisible();
+
+  await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }));
+  await page.locator('#show-section-header-performers').click();
+  const button = page.getByRole('button', { name: 'Download 2 headshots', exact: true });
+  await expect(page.locator('.section-mass-message').first()).toContainText('Hosts are included.');
+  const downloaded = page.waitForEvent('download');
+  await button.first().click();
+  const download = await downloaded;
+  expect(download.suggestedFilename()).toBe('Late Set headshots.zip');
+
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(chunk);
+  const entries = zipEntries(Buffer.concat(chunks));
+  // The bill, then the host.
+  expect(entries.map((entry) => entry.name)).toEqual(['Dev Okonjo.jpg', 'Mona Sable.jpg']);
+  for (const entry of entries) expect([...entry.data.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 });
