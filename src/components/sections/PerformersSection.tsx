@@ -33,6 +33,8 @@ interface PerformersSectionProps {
   performers: Performer[];
   potentialComics?: PotentialComic[];
   showName?: string;
+  /** The hosts' faces, for the headshot download. */
+  hostFaces?: Performer[];
   /** How many performers this show is booking for, if a target is set. */
   performerTarget?: number;
   onSaveToRolodex?: (comic: PotentialComic) => void;
@@ -55,6 +57,7 @@ export function PerformersSection({
   performers,
   potentialComics = [],
   showName,
+  hostFaces,
   performerTarget,
   onSaveToRolodex,
   onChange,
@@ -423,7 +426,7 @@ export function PerformersSection({
         </div>
       )}
 
-      <LineupActions performers={performers} showId={showId} showName={showName} onAnnounce={onAnnounce} />
+      <LineupActions performers={performers} hosts={hostFaces} showId={showId} showName={showName} onAnnounce={onAnnounce} />
 
       {shown.length > 0 && (
         <div className="lineup-add">

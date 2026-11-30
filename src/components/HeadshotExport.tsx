@@ -13,6 +13,7 @@ import {
   headshotZip,
   shareHeadshots,
   zipFileName,
+  withHostHeadshots,
   type HeadshotFile,
 } from '../utils/headshotExport';
 import { deliverFile, deliveryProblem } from '../utils/download';
@@ -39,9 +40,14 @@ function photosKey(performers: Performer[]): string {
  * under their name, is the spoiler the flag is there to prevent. With
  * `includesGuests` it is everyone, guests too, and it is offered only when a
  * guest has a photo to add.
+ *
+ * The hosts are in both: they are named on the flyer and in the post, so the
+ * person making either needs their faces as much as the bill's.
  */
-export function HeadshotExport({ performers, showId, showName, includesGuests = false }: {
+export function HeadshotExport({ performers, hosts, showId, showName, includesGuests = false }: {
   performers: Performer[];
+  /** The hosts' faces (see hostHeadshots), added to the pack after the bill. */
+  hosts?: Performer[];
   /** The show these are from: co-producer view asks for the pack by it. */
   showId?: string;
   showName?: string;
@@ -55,7 +61,7 @@ export function HeadshotExport({ performers, showId, showName, includesGuests = 
   const [ready, setReady] = useState<{ key: string; files: HeadshotFile[] } | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const running = useRef(false);
-  const people = includesGuests ? performers : billedPerformers(performers);
+  const people = withHostHeadshots(includesGuests ? performers : billedPerformers(performers), hosts);
   const count = countHeadshots(people);
   if (count === 0 || (includesGuests && countHeadshots(surpriseGuests(performers)) === 0)) return null;
   // Co-producer view asks the owner for the pack instead, and builds it from
@@ -143,7 +149,7 @@ export function HeadshotExport({ performers, showId, showName, includesGuests = 
           aria-busy={!!progress}
           title={includesGuests
             ? 'Every headshot on this show, surprise guests included, each file named after the performer'
-            : 'Every headshot on the bill, each file named after the performer'}
+            : 'Every headshot on the bill, hosts included, each file named after the performer'}
         >
           <Icon name="download" size={16} /> {headshotButtonLabel(count, progress, { includesGuests })}
         </button>

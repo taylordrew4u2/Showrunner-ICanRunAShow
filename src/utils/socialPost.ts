@@ -8,6 +8,8 @@
  * post does. Anyone with no handle saved is named rather than silently dropped,
  * because a missing tag is only noticed by the person who was missed. The room
  * is tagged the same way, and a venue with no handle is said to be untagged.
+ * The venue's tag is the one the post cannot go without: the post screen will
+ * not copy a caption until it has one.
  *
  * Surprise guests are the one deliberate exception: a post is the most public
  * thing the app writes, and naming or tagging them in it is the spoiler the
@@ -54,6 +56,12 @@ export interface SocialPost {
   unreadVenueSocial: string | null;
   /** Surprise guests, left out of all of the above on purpose. */
   withheld: string[];
+  /**
+   * Whether the post tags the venue: by its Instagram, or by a handle typed
+   * into its name. A post has to, so the post screen holds the copy buttons
+   * until it does, whether or not a venue is named.
+   */
+  venueTagged: boolean;
 }
 
 /** A host as the post names them: who, and the handle to tag them by. */
@@ -293,5 +301,6 @@ export function buildSocialPost(show: Show): SocialPost {
     untaggedVenue: untaggedVenue(show),
     unreadVenueSocial: unreadVenueSocial(show),
     withheld: withheldNames(show),
+    venueTagged: venueTags(show).length > 0,
   };
 }

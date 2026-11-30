@@ -1,4 +1,5 @@
-import type { Performer } from '../types';
+import type { Performer, PotentialComic } from '../types';
+import { showHosts, type HostFields } from './showHosts';
 import { dataUrlToBytes } from './media';
 import { isMediaRef, resolveMediaUrl } from './mediaStore';
 import { createZip } from './zip';
@@ -44,6 +45,41 @@ export function hasHeadshot(performer: Performer): boolean {
 
 export function countHeadshots(performers: Performer[]): number {
   return performers.filter(hasHeadshot).length;
+}
+
+/**
+ * The hosts' faces, as people the pack can carry.
+ *
+ * A host is a name in the Host fields, with no photo of their own: the photo
+ * is the one on their Rolodex entry, for a host picked from it. A host who was
+ * only typed in has none to give, unless they are also on the bill, where
+ * their photo already is.
+ */
+export function hostHeadshots(show: HostFields, comics: readonly PotentialComic[] = []): Performer[] {
+  const faces: Performer[] = [];
+  for (const host of showHosts(show)) {
+    const photo = host.comicId ? comics.find((comic) => comic.id === host.comicId)?.photo?.trim() : undefined;
+    if (photo) faces.push({ id: `host:${host.slot}`, name: host.name, photo, comicId: host.comicId });
+  }
+  return faces;
+}
+
+/**
+ * The pack with the hosts in it: the bill as it was, then any host whose face
+ * is not already there. A host who is also performing is one person with one
+ * photo, matched by name the way the post matches them. After the bill, so
+ * "Performer 3" is still the third act.
+ */
+export function withHostHeadshots(people: Performer[], hosts: Performer[] = []): Performer[] {
+  const pictured = new Set(people.filter(hasHeadshot).map((person) => person.name.trim().toLowerCase()));
+  const added: Performer[] = [];
+  for (const host of hosts) {
+    const key = host.name.trim().toLowerCase();
+    if (!hasHeadshot(host) || pictured.has(key)) continue;
+    pictured.add(key);
+    added.push(host);
+  }
+  return [...people, ...added];
 }
 
 /**

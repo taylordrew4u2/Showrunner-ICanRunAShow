@@ -222,6 +222,23 @@ describe('a post with a surprise guest on the bill', () => {
   });
 });
 
+describe('a post has to tag the venue', () => {
+  it('says the venue is tagged from its Instagram, or from a handle in its name', () => {
+    expect(buildSocialPost(show({ venueSocial: '@thecellarroom' })).venueTagged).toBe(true);
+    expect(buildSocialPost(show({ venueSocial: 'https://www.instagram.com/thecellarroom/' })).venueTagged).toBe(true);
+    expect(buildSocialPost(show({ venueName: 'The Cellar @thecellarroom' })).venueTagged).toBe(true);
+    // No venue named, and still tagged by its handle alone.
+    expect(buildSocialPost(show({ venueName: '', venueSocial: '@thecellarroom' })).venueTagged).toBe(true);
+  });
+
+  it('says it is not when none is saved, when what is saved cannot be read, and when no venue is named', () => {
+    expect(buildSocialPost(show()).venueTagged).toBe(false);
+    expect(buildSocialPost(show({ venueSocial: 'thecellar.com' })).venueTagged).toBe(false);
+    expect(buildSocialPost(show({ venueSocial: 'https://www.instagram.com/p/abc123/' })).venueTagged).toBe(false);
+    expect(buildSocialPost(show({ venueName: '' })).venueTagged).toBe(false);
+  });
+});
+
 describe('a post whose host is also flagged as a surprise guest', () => {
   // The producer typed them into the Host field, so the post names them as
   // host. The two notes under the caption must not then contradict that.

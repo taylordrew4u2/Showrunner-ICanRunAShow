@@ -23,6 +23,8 @@ import {
   chooseDelivery,
   countHeadshots,
   gatherHeadshots,
+  hostHeadshots,
+  withHostHeadshots,
   headshotZip,
   imageExtension,
   loadHeadshot,
@@ -217,7 +219,10 @@ export async function prepareApproved(
     case 'headshot-pack': {
       const show = showOf(action.showId);
       if (!show) return null;
-      const people = action.includesGuests ? show.performers : billedPerformers(show.performers);
+      const people = withHostHeadshots(
+        action.includesGuests ? show.performers : billedPerformers(show.performers),
+        hostHeadshots(show, data.settings.potentialComics ?? []),
+      );
       if (countHeadshots(people) === 0) return null;
       const { files } = await gatherHeadshots(people);
       if (files.length === 0) throw new Error('The headshots would not load.');
