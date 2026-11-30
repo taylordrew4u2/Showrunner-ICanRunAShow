@@ -440,10 +440,39 @@ describe('the hosts in the headshot pack', () => {
     ]);
   });
 
-  it('has nothing for a host who was only typed in, has no photo on file, or is gone from the Rolodex', () => {
-    expect(hostHeadshots({ host: 'Jo Park' }, rolodex)).toEqual([]);
+  it('finds a host who was only typed in by their name, when one Rolodex entry has it', () => {
+    expect(hostHeadshots({ host: '  jo   PARK ' }, rolodex)).toEqual([{ id: 'host:host', name: 'jo   PARK', photo: 'media:jo#1', comicId: 'c-jo' }]);
+    // Two people on file by that name: no telling whose face it is.
+    expect(hostHeadshots({ host: 'Jo Park' }, [...rolodex, { id: 'c-jo2', name: 'Jo Park', photo: 'media:other#1' }])).toEqual([]);
+    // The entry they were picked from has since lost its photo or been deleted: the name still finds them.
+    expect(hostHeadshots({ host: 'Mona Sable', hostComicId: 'c-deleted' }, rolodex).map((p) => p.photo)).toEqual(['media:mona#1']);
+  });
+
+  it('takes the face from their booking on this show when the Rolodex has none', () => {
+    const show = {
+      host: 'Ada Vale', coHost: 'No Photo', coHostComicId: 'c-bare',
+      performers: [{ id: 'p1', name: 'No Photo', photo: 'media:bill#1' }],
+      artists: [{ id: 'a1', name: 'ada vale', photo: 'media:artist#1' }],
+    };
+    expect(hostHeadshots(show, rolodex).map((p) => [p.name, p.photo])).toEqual([['Ada Vale', 'media:artist#1'], ['No Photo', 'media:bill#1']]);
+  });
+
+  it('does not take a surprise guest\'s photo for a host who shares their name', () => {
+    const show = { host: 'Ada Vale', performers: [{ id: 'g1', name: 'Ada Vale', photo: 'media:secret#1', surpriseGuest: true }] };
+    expect(hostHeadshots(show, rolodex)).toEqual([]);
+  });
+
+  it('counts someone marked hosting on the older hosts list, when the Host fields are empty', () => {
+    const older = { hosts: [{ id: 'h1', name: 'Jo Park', isHosting: true }, { id: 'h2', name: 'Mona Sable', isHosting: false }] };
+    expect(hostHeadshots(older, rolodex).map((p) => [p.id, p.name, p.photo])).toEqual([['host:h1', 'Jo Park', 'media:jo#1']]);
+    // The Host fields win, as they do in the post.
+    expect(hostHeadshots({ ...older, host: 'Mona Sable' }, rolodex).map((p) => p.name)).toEqual(['Mona Sable']);
+  });
+
+  it('has nothing for a host with no photo anywhere', () => {
+    expect(hostHeadshots({ host: 'Nobody On File' }, rolodex)).toEqual([]);
     expect(hostHeadshots({ host: 'No Photo', hostComicId: 'c-bare' }, rolodex)).toEqual([]);
-    expect(hostHeadshots({ host: 'Jo Park', hostComicId: 'c-deleted' }, rolodex)).toEqual([]);
+    expect(hostHeadshots({ host: 'Gone Person', hostComicId: 'c-deleted' }, rolodex)).toEqual([]);
     expect(hostHeadshots({ host: '  ', hostComicId: 'c-jo' }, rolodex)).toEqual([]);
     expect(hostHeadshots({ host: 'Jo Park', hostComicId: 'c-jo' })).toEqual([]);
   });
