@@ -87,7 +87,7 @@ const SECTION_PATHS: Record<string, string> = {
 
 /** Basic Info's fields, each with its own pending marks under the section. */
 const BASIC_FIELDS = [
-  'date', 'time', 'venueName', 'location', 'status', 'ticketLink', 'performerTarget', 'hiddenSections', 'completions',
+  'date', 'time', 'venueName', 'venueSocial', 'location', 'status', 'ticketLink', 'performerTarget', 'hiddenSections', 'completions',
   'djHiddenLibraryIds', 'expenses', 'todos',
 ];
 

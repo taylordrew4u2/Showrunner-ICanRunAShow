@@ -37,6 +37,14 @@ describe('duplicateShow', () => {
     expect(copy.time).toBe('20:00');
   });
 
+  it('carries the venue’s Instagram with the venue, on a copy and on a repeat', () => {
+    const withHandle = { ...original, venueSocial: '@thebasementroom' };
+    expect(duplicateShow(withHandle).venueSocial).toBe('@thebasementroom');
+    expect(duplicateShow(withHandle, { name: 'Late Night Laughs', date: '2026-04-14' }).venueSocial).toBe('@thebasementroom');
+    // A show saved without one copies as a show without one.
+    expect('venueSocial' in duplicateShow(original)).toBe(false);
+  });
+
   it('drops what belonged to that one night', () => {
     const copy = duplicateShow(original);
     // A copy carrying the viewer token would publish over the original's

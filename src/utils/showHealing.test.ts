@@ -114,3 +114,16 @@ describe('healShow and the hosts', () => {
     expect(healed.coHostComicId).toBeUndefined();
   });
 });
+
+describe('healShow and the venue’s Instagram', () => {
+  it('keeps one as it was typed, and adds none to a show saved without', () => {
+    expect(healShow({ id: 'a', venueName: 'The Cellar', venueSocial: '@thecellarroom' })!.venueSocial).toBe('@thecellarroom');
+    expect('venueSocial' in healShow({ id: 'a', venueName: 'The Cellar' })!).toBe(false);
+  });
+
+  it('drops one that is not text rather than printing it', () => {
+    const healed = healShow({ id: 'a', venueName: 'The Cellar', venueSocial: { handle: '@x' } });
+    expect('venueSocial' in healed!).toBe(false);
+    expect(healed!.venueName).toBe('The Cellar');
+  });
+});

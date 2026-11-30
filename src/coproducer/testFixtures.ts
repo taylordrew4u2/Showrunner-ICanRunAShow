@@ -143,6 +143,7 @@ export function fullShow(over: Partial<Show> = {}): Required<Show> {
     time: '8:00 PM',
     location: '1 Main St',
     venueName: 'The Basement',
+    venueSocial: '@thebasementroom',
     status: 'upcoming',
     ticketLink: 'https://example.com/tickets',
     flyer: 'media:11111111-aaaa-bbbb-cccc-000000000005#1',

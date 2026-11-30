@@ -1302,6 +1302,19 @@ select.show-detail__status--select {
   color: var(--primary-bright);
 }
 
+/* A field whose link and note sit beside its label, not inside it. */
+.section-field__control {
+  display: block;
+}
+
+/* A line under a field saying what the app made of what was typed. */
+.section-field__note {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
 .section-field__input,
 .section-field__select {
   width: 100%;

@@ -23,6 +23,18 @@
   letter-spacing: 0.04em;
 }
 
+.show-form__field {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A line under a field saying what the app made of what was typed. */
+.show-form__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
 .show-form__input,
 .show-form__select,
 .show-form__textarea {

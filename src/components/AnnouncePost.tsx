@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Show } from '../types';
-import { buildSocialPost } from '../utils/socialPost';
+import { buildSocialPost, type SocialPost } from '../utils/socialPost';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { copyText } from '../coproducer/gates';
@@ -16,6 +16,21 @@ interface AnnouncePostProps {
 type Copied = 'none' | 'post' | 'tags' | 'failed';
 
 /**
+ * What to say about a venue the post does not tag, or null when there is
+ * nothing to say. Told apart: nothing saved, and something saved that does
+ * not read as a handle, so nobody is sent to add what they already typed.
+ */
+function untaggedVenueNote(post: SocialPost): string | null {
+  if (post.unreadVenueSocial) {
+    return `The venue's Instagram, “${post.unreadVenueSocial}”, doesn't read as a handle or a profile link — it is left out until you fix it beside the venue name in Basic Info.`;
+  }
+  if (post.untaggedVenue) {
+    return `No Instagram saved for the venue, ${post.untaggedVenue} — it won't be tagged until you add one beside the venue name in Basic Info.`;
+  }
+  return null;
+}
+
+/**
  * The announcement, written from the booking.
  *
  * Composing one by hand means retyping what the app already knows and then
@@ -26,6 +41,7 @@ type Copied = 'none' | 'post' | 'tags' | 'failed';
  */
 export function AnnouncePost({ show, onClose }: AnnouncePostProps) {
   const post = useMemo(() => buildSocialPost(show), [show]);
+  const venueNote = untaggedVenueNote(post);
   const [text, setText] = useState(post.text);
   const [copied, setCopied] = useState<Copied>('none');
   const review = useReview();
@@ -76,12 +92,22 @@ export function AnnouncePost({ show, onClose }: AnnouncePostProps) {
           </p>
         )}
 
-        {post.untagged.length > 0 && (
+        {/* One note for everything untagged. The venue is said apart from the
+            people: its handle is typed beside the venue name, not on a profile.
+            One that is saved but can't be read is said as that, so nobody is
+            sent to add what they have already typed. */}
+        {(post.untagged.length > 0 || venueNote) && (
           <p className="announce__missing">
             <Icon name="alert" size={14} aria-hidden />
             <span>
-              No handle saved for {post.untagged.join(', ')} — they won't be tagged until you add
-              one to their profile, or beside a host's name.
+              {post.untagged.length > 0 && (
+                <>
+                  No handle saved for {post.untagged.join(', ')} — they won't be tagged until you
+                  add one to their profile, or beside a host's name.
+                </>
+              )}
+              {post.untagged.length > 0 && venueNote && ' '}
+              {venueNote}
             </span>
           </p>
         )}

@@ -63,6 +63,8 @@ function cue(item: ScheduleItem) {
 export function showDetail(show: Show) {
   return {
     ...showSummary(show),
+    // The venue's Instagram, as typed beside the venue name: what the post tags the room by.
+    venueSocial: show.venueSocial ?? '',
     // The first host and, when two share the night, the second, each with the
     // handle they are tagged by.
     host: show.host ?? '',
@@ -157,7 +159,7 @@ export function showText(show: Show): string {
   return [
     detail.name,
     ...lines([
-      ['Date', detail.date || 'not set'], ['Time', detail.time], ['Venue', detail.venueName], ['Location', detail.location],
+      ['Date', detail.date || 'not set'], ['Time', detail.time], ['Venue', [detail.venueName, detail.venueSocial].filter(Boolean).join(' · ')], ['Location', detail.location],
       ['Status', detail.status],
       ['Host', [detail.host, detail.hostSocial].filter(Boolean).join(' · ')],
       ['Second host', [detail.coHost, detail.coHostSocial].filter(Boolean).join(' · ')],

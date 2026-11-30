@@ -299,6 +299,7 @@ const SHOW_VALUES = table({
   date: { label: 'Date', hint: 'date' },
   time: 'Show time',
   venueName: 'Venue name',
+  venueSocial: 'Venue’s Instagram',
   location: 'Location',
   status: { label: 'Status', hint: 'showStatus' },
   host: 'Host',

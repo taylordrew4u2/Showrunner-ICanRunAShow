@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSocialPost, postTags, toHandle, untaggedNames } from './socialPost';
+import { buildSocialPost, postTags, toHandle, unreadVenueSocial, untaggedNames, untaggedVenue, venueHandle } from './socialPost';
 import type { Show } from '../types';
 
 function show(overrides: Partial<Show> = {}): Show {
@@ -273,5 +273,224 @@ describe('a post for a night with hosts and their handles', () => {
     expect(buildSocialPost(hosted).text).toContain('Hosted by Jo Park');
     expect(postTags(hosted)).toEqual([]);
     expect(untaggedNames(hosted)).toEqual(['Jo Park']);
+  });
+});
+
+describe('a post that tags the venue', () => {
+  const bill = [
+    { id: 'p1', name: 'Renata Cruz', socialMedia: '@renatadoesbits' },
+    { id: 'p2', name: 'Dev Okonjo' },
+  ];
+
+  it('puts the venue’s handle beside its name on the where-line', () => {
+    const post = buildSocialPost(show({ venueSocial: '@thecellarroom', performers: bill }));
+    expect(post.text.split('\n')[2]).toBe('The Cellar @thecellarroom, 14 Wharf St');
+    expect(post.untaggedVenue).toBeNull();
+  });
+
+  it('reads the handle out of a pasted profile link, or a handle typed without its @', () => {
+    expect(buildSocialPost(show({ venueSocial: 'https://www.instagram.com/thecellarroom/?hl=en' })).text)
+      .toContain('The Cellar @thecellarroom, 14 Wharf St');
+    expect(buildSocialPost(show({ venueSocial: '  thecellarroom ' })).text).toContain('The Cellar @thecellarroom');
+    expect(venueHandle({ venueSocial: 'instagram.com/thecellarroom' })).toBe('@thecellarroom');
+  });
+
+  it('still gives the handle when no venue is named', () => {
+    const post = buildSocialPost(show({ venueName: '', venueSocial: '@thecellarroom' }));
+    expect(post.text.split('\n')[2]).toBe('@thecellarroom, 14 Wharf St');
+    expect(post.tags).toEqual(['@thecellarroom']);
+    expect(post.untaggedVenue).toBeNull();
+    // And alone on the line with no location either.
+    expect(buildSocialPost(show({ venueName: '', location: '', venueSocial: '@thecellarroom' })).text.split('\n')[2])
+      .toBe('@thecellarroom');
+  });
+
+  it('tags the venue first, then the hosts, then the bill, as the caption names them', () => {
+    const hosted = show({
+      venueSocial: '@thecellarroom',
+      host: 'Jo Park', hostSocial: '@jopark',
+      performers: bill,
+    });
+    expect(postTags(hosted)).toEqual(['@thecellarroom', '@jopark', '@renatadoesbits']);
+    const post = buildSocialPost(hosted);
+    expect(post.tags).toEqual(['@thecellarroom', '@jopark', '@renatadoesbits']);
+    expect(post.text.split('\n').at(-1)).toBe('@thecellarroom @jopark @renatadoesbits');
+  });
+
+  it('does not tag one account twice when the venue’s handle is also on the bill', () => {
+    const post = buildSocialPost(show({
+      venueSocial: '@RenataDoesBits',
+      host: 'Jo Park', hostSocial: '@jopark',
+      performers: bill,
+    }));
+    expect(post.tags).toEqual(['@RenataDoesBits', '@jopark']);
+  });
+
+  it('says a named venue with no handle is untagged, apart from the people', () => {
+    const post = buildSocialPost(show({ performers: bill }));
+    expect(post.untaggedVenue).toBe('The Cellar');
+    // The list of people is still only people.
+    expect(post.untagged).toEqual(['Dev Okonjo']);
+    expect(post.text.split('\n')[2]).toBe('The Cellar, 14 Wharf St');
+    expect(post.tags).toEqual(['@renatadoesbits']);
+  });
+
+  it('counts a venue Instagram that is not a handle as none, and never tags it', () => {
+    const linked = show({ venueSocial: 'https://www.instagram.com/p/abc123/' });
+    expect(untaggedVenue(linked)).toBe('The Cellar');
+    expect(postTags(linked)).toEqual([]);
+    expect(buildSocialPost(linked).text.split('\n')[2]).toBe('The Cellar, 14 Wharf St');
+  });
+
+  it('has nothing to say about a show with no venue at all', () => {
+    const post = buildSocialPost(show({ venueName: '  ', location: '' }));
+    expect(post.untaggedVenue).toBeNull();
+    expect(post.tags).toEqual([]);
+  });
+
+  it('leaves a show saved before venues had a handle exactly as it was', () => {
+    const before = show({ ticketLink: 'https://example.com/t', host: 'Jo Park', hostSocial: '@jopark', performers: bill });
+    const text = buildSocialPost(before).text;
+    expect(text.split('\n')[2]).toBe('The Cellar, 14 Wharf St');
+    expect(text.split('\n').at(-1)).toBe('@jopark @renatadoesbits');
+    expect(buildSocialPost({ ...before, venueSocial: undefined }).text).toBe(text);
+    expect(buildSocialPost({ ...before, venueSocial: '' }).text).toBe(text);
+  });
+});
+
+describe('the host’s handle, however the host was set', () => {
+  const bill = [{ id: 'p1', name: 'Renata Cruz', socialMedia: '@renatadoesbits' }];
+  const captionAndTags = (s: Show) => {
+    const post = buildSocialPost(s);
+    return { hostLine: post.text.split('\n').find((line) => line.startsWith('Hosted by')), tags: post.tags, untagged: post.untagged };
+  };
+
+  it('a host picked from the Rolodex is named and tagged with the handle that came with them', () => {
+    expect(captionAndTags(show({ host: 'Jo Park', hostSocial: '@jopark', hostComicId: 'c-jo', performers: bill }))).toEqual({
+      hostLine: 'Hosted by Jo Park @jopark', tags: ['@jopark', '@renatadoesbits'], untagged: [],
+    });
+  });
+
+  it('a host typed by hand is tagged with the handle typed beside the name, as a handle or a link', () => {
+    expect(captionAndTags(show({ host: 'Jo Park', hostSocial: 'jopark', performers: bill })).tags).toEqual(['@jopark', '@renatadoesbits']);
+    expect(captionAndTags(show({ host: 'Jo Park', hostSocial: 'https://instagram.com/jopark', performers: bill }))).toEqual({
+      hostLine: 'Hosted by Jo Park @jopark', tags: ['@jopark', '@renatadoesbits'], untagged: [],
+    });
+  });
+
+  it('a second host is named and tagged after the first', () => {
+    expect(captionAndTags(show({
+      host: 'Jo Park', hostSocial: '@jopark', coHost: 'Mona Sable', coHostSocial: '@monasable', coHostComicId: 'c-mona', performers: bill,
+    }))).toEqual({
+      hostLine: 'Hosted by Jo Park @jopark and Mona Sable @monasable', tags: ['@jopark', '@monasable', '@renatadoesbits'], untagged: [],
+    });
+  });
+
+  it('a second host with nobody in the first place is still the host in the post', () => {
+    expect(captionAndTags(show({ coHost: 'Mona Sable', coHostSocial: '@monasable', performers: bill }))).toEqual({
+      hostLine: 'Hosted by Mona Sable @monasable', tags: ['@monasable', '@renatadoesbits'], untagged: [],
+    });
+  });
+
+  it('a host only on the older hosts list, and on the bill, is tagged by the handle on their booking', () => {
+    expect(captionAndTags(show({
+      hosts: [{ id: 'h1', name: 'Renata Cruz', isHosting: true }],
+      performers: [...bill, { id: 'p2', name: 'Mona Sable', socialMedia: '@monasable' }],
+    }))).toEqual({
+      hostLine: 'Hosted by Renata Cruz @renatadoesbits', tags: ['@renatadoesbits', '@monasable'], untagged: [],
+    });
+  });
+
+  it('a host only on the older hosts list, and an artist on the bill, is tagged too', () => {
+    expect(captionAndTags(show({
+      hosts: [{ id: 'h1', name: 'Odile Marchand', isHosting: true }],
+      artists: [{ id: 'a1', name: 'Odile Marchand', socialMedia: '@odilemarchand' }],
+    })).hostLine).toBe('Hosted by Odile Marchand @odilemarchand');
+  });
+
+  it('a host only on the older hosts list, with no handle anywhere, is named and listed to chase', () => {
+    expect(captionAndTags(show({ hosts: [{ id: 'h1', name: 'Jo Park', isHosting: true }], performers: bill }))).toEqual({
+      hostLine: 'Hosted by Jo Park', tags: ['@renatadoesbits'], untagged: ['Jo Park'],
+    });
+  });
+});
+
+describe('a venue Instagram that is really the venue’s website', () => {
+  it.each(['theroom.com', 'www.theroom.com', 'WWW.TheRoom.NYC', 'theroom.co.uk', 'www.theroom'])('does not tag %s as a handle', (typed) => {
+    const post = buildSocialPost(show({ venueSocial: typed }));
+    expect(venueHandle({ venueSocial: typed })).toBeNull();
+    expect(post.text.split('\n')[2]).toBe('The Cellar, 14 Wharf St');
+    expect(post.tags).toEqual([]);
+    expect(post.untaggedVenue).toBe('The Cellar');
+    expect(post.unreadVenueSocial).toBe(typed);
+  });
+
+  it('still reads a handle with a dot in it, a handle that starts with @, and a profile link', () => {
+    expect(venueHandle({ venueSocial: 'the.cellar.room' })).toBe('@the.cellar.room');
+    expect(venueHandle({ venueSocial: 'upstairs.example' })).toBe('@upstairs.example');
+    // Starting it with @ says it is a handle, whatever it ends in.
+    expect(venueHandle({ venueSocial: '@theroom.com' })).toBe('@theroom.com');
+    expect(venueHandle({ venueSocial: 'instagram.com/theroom.com' })).toBe('@theroom.com');
+    expect(venueHandle({ venueSocial: 'www.instagram.com/thecellarroom' })).toBe('@thecellarroom');
+  });
+
+  it('leaves a performer’s dotted handle read as a handle, as it always was', () => {
+    expect(toHandle('mona.com')).toBe('@mona.com');
+  });
+});
+
+describe('a venue Instagram that is saved but cannot be read', () => {
+  it.each([
+    'Instagram: @theroom', '@the room', '@theroom, @other', 'https://www.instagram.com/p/Cabc/', 'https://facebook.com/theroom',
+  ])('reports %s as unread, and tags nothing', (typed) => {
+    const post = buildSocialPost(show({ venueSocial: typed }));
+    expect(post.unreadVenueSocial).toBe(typed);
+    expect(post.untaggedVenue).toBe('The Cellar');
+    expect(post.tags).toEqual([]);
+  });
+
+  it('is reported with no venue named too, and trimmed', () => {
+    expect(unreadVenueSocial({ venueSocial: '  @the room ' })).toBe('@the room');
+    const post = buildSocialPost(show({ venueName: '', venueSocial: '@the room' }));
+    expect(post.unreadVenueSocial).toBe('@the room');
+    expect(post.untaggedVenue).toBeNull();
+  });
+
+  it('has nothing to report when it reads, or when nothing is saved', () => {
+    expect(buildSocialPost(show({ venueSocial: '@thecellarroom' })).unreadVenueSocial).toBeNull();
+    expect(buildSocialPost(show()).unreadVenueSocial).toBeNull();
+    expect(unreadVenueSocial({ venueSocial: '   ' })).toBeNull();
+  });
+});
+
+describe('a venue tagged inside its own name, as it was before the field', () => {
+  it('is not called untagged, and its handle is in the tags, first', () => {
+    const post = buildSocialPost(show({
+      venueName: 'The Room @theroom', host: 'Jo Park', hostSocial: '@jopark',
+      performers: [{ id: 'p1', name: 'Renata Cruz', socialMedia: '@renatadoesbits' }],
+    }));
+    expect(post.text.split('\n')[2]).toBe('The Room @theroom, 14 Wharf St');
+    expect(post.untaggedVenue).toBeNull();
+    expect(post.tags).toEqual(['@theroom', '@jopark', '@renatadoesbits']);
+  });
+
+  it('reads the handle out of brackets and before a full stop', () => {
+    expect(postTags(show({ venueName: 'The Room (@the.room).' }))).toEqual(['@the.room']);
+  });
+
+  it('is not given the same handle twice once the field has it too', () => {
+    const post = buildSocialPost(show({ venueName: 'The Room @theroom', venueSocial: '@TheRoom' }));
+    expect(post.text.split('\n')[2]).toBe('The Room @theroom, 14 Wharf St');
+    expect(post.tags).toEqual(['@TheRoom']);
+    // A different one in the field is added beside the name, and both are tagged.
+    const both = buildSocialPost(show({ venueName: 'The Room @theroom', venueSocial: '@roomevents' }));
+    expect(both.text.split('\n')[2]).toBe('The Room @theroom @roomevents, 14 Wharf St');
+    expect(both.tags).toEqual(['@roomevents', '@theroom']);
+  });
+
+  it('does not take an email address in the name for a handle', () => {
+    const emailed = show({ venueName: 'The Room, ask info@theroom.example' });
+    expect(postTags(emailed)).toEqual([]);
+    expect(untaggedVenue(emailed)).toBe('The Room, ask info@theroom.example');
   });
 });

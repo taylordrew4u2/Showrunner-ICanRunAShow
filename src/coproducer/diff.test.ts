@@ -558,6 +558,28 @@ describe('headlines', () => {
   });
 });
 
+describe('the venue’s Instagram in a request', () => {
+  it('is named in plain words when it is added, changed or taken off', () => {
+    const edit = (base: Partial<Show>, proposed: Partial<Show>): EditPayload => ({
+      kind: 'edit',
+      shows: [{ target: 'show', op: 'update', showId: 'show1', baseRevision: 'r', keys: ['venueSocial'], base, proposed }],
+      settings: null,
+    });
+    expect(describePayload(edit({ venueSocial: '@thebasementroom' }, { venueSocial: '@theatticroom' }), ctx)[0].changes)
+      .toMatchObject([{ key: 'venueSocial', label: 'Venue’s Instagram', before: '@thebasementroom', after: '@theatticroom' }]);
+    expect(describePayload(edit({}, { venueSocial: '@theatticroom' }), ctx)[0].changes)
+      .toMatchObject([{ key: 'venueSocial', label: 'Venue’s Instagram', after: '@theatticroom' }]);
+    expect(describePayload(edit({ venueSocial: '@thebasementroom' }, {}), ctx)[0].changes)
+      .toMatchObject([{ key: 'venueSocial', label: 'Venue’s Instagram', before: '@thebasementroom' }]);
+  });
+
+  it('shows up when two copies of a show differ only by it', () => {
+    const before = fullShow();
+    const changes = diffShow(before, { ...before, venueSocial: '@theatticroom' }, ctx)?.changes;
+    expect(changes).toMatchObject([{ key: 'venueSocial', label: 'Venue’s Instagram', before: '@thebasementroom', after: '@theatticroom' }]);
+  });
+});
+
 describe('conflicts', () => {
   it('puts a conflict in the same words as the diff', () => {
     expect(describeConflict({ groupKey: 'show:show1', path: 'venueName', base: 'A', current: 'B', proposed: 'C' }, ctx)).toEqual({
