@@ -64,6 +64,8 @@ export function healShow(raw: unknown): Show | null {
   for (const field of TEXT_FIELDS) {
     if (typeof show[field] !== 'string') show[field] = '';
   }
+  // The venue's Instagram is optional; anything but text is none saved.
+  if ('venueSocial' in show && typeof show.venueSocial !== 'string') delete show.venueSocial;
   // Printed as text wherever the host is, so anything else is no host.
   for (const field of HOST_FIELDS) {
     if (field in show && typeof show[field] !== 'string') delete show[field];

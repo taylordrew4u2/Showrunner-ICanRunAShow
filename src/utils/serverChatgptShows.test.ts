@@ -228,3 +228,64 @@ describe('two hosts and their handles', () => {
     expect(tool.description).toContain('up to two');
   });
 });
+
+describe('the venue’s Instagram', () => {
+  const update = async (patch: Record<string, unknown>) => {
+    const { revision } = await call('get_show', { id: 'existing-show' }) as { revision: string };
+    return (await call('update_show', { id: 'existing-show', expected_revision: revision, patch })) as { show: Record<string, unknown> };
+  };
+  const stored = async () => decryptWithKeys<Show>(String((await db.execute('SELECT encrypted_data FROM user_shows')).rows[0][0]), [grant.key]);
+
+  it('is read with the show, and empty on a show saved without one', async () => {
+    await seed({ ...fixture(), venueSocial: '@thecellarroom' });
+    expect((await call('get_show', { id: 'existing-show' }) as { show: Record<string, unknown> }).show).toMatchObject({ venueName: 'The Cellar', venueSocial: '@thecellarroom' });
+    await db.execute('DELETE FROM user_shows');
+    await seed();
+    expect((await call('get_show', { id: 'existing-show' }) as { show: Record<string, unknown> }).show.venueSocial).toBe('');
+  });
+
+  it('is set, changed and cleared by update_show, trimmed, leaving everything else alone', async () => {
+    const original = fixture();
+    await seed(original);
+    expect((await update({ venueSocial: ' https://instagram.com/thecellarroom ' })).show.venueSocial).toBe('https://instagram.com/thecellarroom');
+    const saved = await stored();
+    expect(saved).toEqual({ ...original, venueSocial: 'https://instagram.com/thecellarroom', updatedAt: saved.updatedAt });
+    await update({ venueSocial: '@thecellar.room' });
+    expect((await stored()).venueSocial).toBe('@thecellar.room');
+    expect((await update({ venueSocial: '' })).show.venueSocial).toBe('');
+    // Cleared is no key at all, the way the app's own form stores it, so the
+    // two never differ by an empty text a co-producer's request would show.
+    expect('venueSocial' in (await stored())).toBe(false);
+    expect(await stored()).toEqual({ ...original, updatedAt: (await stored()).updatedAt });
+    expect('venueSocial' in (await update({ venueSocial: '   ' })).show).toBe(true);
+    expect('venueSocial' in (await stored())).toBe(false);
+    expect((await stored()).venueName).toBe('The Cellar');
+  });
+
+  it('is taken on a new show, beside the venue name', async () => {
+    const result = await call('create_show', { name: 'New Night', venueName: 'Room Two', venueSocial: ' @roomtwo.example ' }) as { show: { id: string; venueSocial: string } };
+    expect(result.show.venueSocial).toBe('@roomtwo.example');
+    const row = await db.execute({ sql: 'SELECT encrypted_data FROM user_shows WHERE id = ?', args: [result.show.id] });
+    expect(decryptWithKeys<Show>(String(row.rows[0][0]), [grant.key])).toMatchObject({ venueName: 'Room Two', venueSocial: '@roomtwo.example' });
+  });
+
+  it('is left off a new show made with an empty one', async () => {
+    const result = await call('create_show', { name: 'New Night', venueName: 'Room Two', venueSocial: ' ' }) as { show: { id: string; venueSocial: string } };
+    expect(result.show.venueSocial).toBe('');
+    const row = await db.execute({ sql: 'SELECT encrypted_data FROM user_shows WHERE id = ?', args: [result.show.id] });
+    expect('venueSocial' in decryptWithKeys<Show>(String(row.rows[0][0]), [grant.key])).toBe(false);
+  });
+
+  it('refuses one that is not text or is too long', async () => {
+    await seed();
+    await expect(update({ venueSocial: 7 })).rejects.toThrow('Invalid venueSocial');
+    await expect(update({ venueSocial: 'x'.repeat(201) })).rejects.toThrow('Invalid venueSocial');
+  });
+
+  it('is described to the assistant on both the tool that makes a show and the one that edits it', () => {
+    const create = SHOW_TOOLS.find(tool => tool.name === 'create_show')!.inputSchema as { properties: Record<string, unknown> };
+    const patch = (SHOW_TOOLS.find(tool => tool.name === 'update_show')!.inputSchema as { properties: { patch: { properties: Record<string, unknown> } } }).properties.patch.properties;
+    expect(Object.keys(create.properties)).toContain('venueSocial');
+    expect(Object.keys(patch)).toContain('venueSocial');
+  });
+});

@@ -1,6 +1,8 @@
 import { Icon } from '../Icon';
 import type { Show } from '../../types';
 import { normaliseShowTime } from '../../utils/readShowStart';
+import { socialLink } from '../../utils/social';
+import { VENUE_SOCIAL_UNREAD, unreadVenueSocial, venueHandle } from '../../utils/socialPost';
 
 interface BasicInfoSectionProps {
   show: Show;
@@ -8,6 +10,11 @@ interface BasicInfoSectionProps {
 }
 
 export function BasicInfoSection({ show, onChange }: BasicInfoSectionProps) {
+  // Read the way the post reads it, so what is shown here is what gets tagged.
+  const venueSocial = show.venueSocial ?? '';
+  const venueTag = venueHandle(show);
+  const venueProfile = venueTag ? socialLink(venueSocial) : null;
+  const venueUnread = unreadVenueSocial(show) !== null;
   return (
     <div className="section-body section-body--grid">
       {/* Shows get moved. The date was previously only settable when the show
@@ -58,6 +65,45 @@ export function BasicInfoSection({ show, onChange }: BasicInfoSectionProps) {
           placeholder="Venue name"
         />
       </label>
+      {/* Beside the venue name, because Post copy tags the room from here.
+          The link and the note sit outside the label, so the field is called
+          "Venue Instagram" and nothing more, and the note is read out as it
+          appears and again as the field's description. */}
+      <div className="section-field">
+        <label className="section-field__control">
+          <span className="section-field__label">Venue Instagram</span>
+          <input
+            className="section-field__input"
+            value={venueSocial}
+            // Cleared means none, stored the way a show without one always was.
+            onChange={(e) => onChange({ venueSocial: e.target.value || undefined })}
+            onBlur={(e) => {
+              const tidy = e.target.value.trim();
+              if (tidy !== e.target.value) onChange({ venueSocial: tidy || undefined });
+            }}
+            placeholder="@venue, or paste their profile link"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-describedby="venue-social-note"
+          />
+        </label>
+        {venueTag && venueProfile && (
+          <a
+            href={venueProfile}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="section-field__link"
+          >
+            <Icon name="external" size={14} /> Open {venueTag}
+          </a>
+        )}
+        {/* Always here, and filled when there is something to say: a status
+            that arrives already filled is not read out. */}
+        <div role="status" id="venue-social-note">
+          {venueUnread && <span className="section-field__note">{VENUE_SOCIAL_UNREAD}</span>}
+        </div>
+      </div>
       <label className="section-field section-field--full">
         <span className="section-field__label">Ticket Link</span>
         <input

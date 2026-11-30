@@ -20,6 +20,7 @@ const fields = {
   time: { type: 'string', description: 'Local start time as HH:MM (24-hour clock), or empty if undecided.', maxLength: 5 },
   location: { type: 'string', maxLength: 500 },
   venueName: { type: 'string', maxLength: 200 },
+  venueSocial: { type: 'string', description: 'The venue’s Instagram handle or profile link, or empty to clear it. Post copy tags the venue with it.', maxLength: 200 },
   status: { type: 'string', enum: statuses },
   ticketLink: { type: 'string', description: 'HTTPS ticket URL, or empty to clear it.', maxLength: 2048 },
 };
@@ -81,7 +82,7 @@ export const SHOW_TOOLS: ToolDefinition[] = [
   },
 ];
 
-type ShowPatch = Partial<Pick<Show, 'name' | 'date' | 'time' | 'location' | 'venueName' | 'status' | 'ticketLink' | 'host' | 'hostSocial' | 'coHost' | 'coHostSocial' | 'productionNotes'>>;
+type ShowPatch = Partial<Pick<Show, 'name' | 'date' | 'time' | 'location' | 'venueName' | 'venueSocial' | 'status' | 'ticketLink' | 'host' | 'hostSocial' | 'coHost' | 'coHostSocial' | 'productionNotes'>>;
 
 export function validDate(value: string): boolean {
   if (!value) return true;
@@ -93,7 +94,7 @@ export function validDate(value: string): boolean {
 function validatePatch(value: unknown, allowed: Record<string, unknown>): ShowPatch {
   const patch = object(value, Object.keys(allowed));
   if (Object.keys(patch).length === 0) throw new AssistantToolError('At least one show detail is required.');
-  const limits: Record<string, number> = { name: 200, date: 10, time: 5, location: 500, venueName: 200, status: 20, ticketLink: 2048, host: 200, hostSocial: 200, coHost: 200, coHostSocial: 200, productionNotes: 20000 };
+  const limits: Record<string, number> = { name: 200, date: 10, time: 5, location: 500, venueName: 200, venueSocial: 200, status: 20, ticketLink: 2048, host: 200, hostSocial: 200, coHost: 200, coHostSocial: 200, productionNotes: 20000 };
   for (const [key, item] of Object.entries(patch)) {
     if (typeof item !== 'string' || item.length > limits[key] || [...item].some(character => {
       const code = character.charCodeAt(0);
@@ -104,7 +105,7 @@ function validatePatch(value: unknown, allowed: Record<string, unknown>): ShowPa
   }
   if (patch.name !== undefined && !(patch.name as string).trim()) throw new AssistantToolError('Show name cannot be empty.');
   // Stored trimmed, as the app's show form stores them.
-  for (const key of ['name', 'venueName', 'location'] as const) {
+  for (const key of ['name', 'venueName', 'venueSocial', 'location'] as const) {
     if (patch[key] !== undefined) patch[key] = (patch[key] as string).trim();
   }
   if (patch.date !== undefined && !validDate(patch.date as string)) throw new AssistantToolError('Date must be a real YYYY-MM-DD date or empty.');
@@ -117,6 +118,18 @@ function validatePatch(value: unknown, allowed: Record<string, unknown>): ShowPa
 }
 
 /**
+ * A cleared venue Instagram is no key at all, as the app's own form and
+ * Basic Info store it. Empty text beside that is a second way of saying
+ * "none", and a co-producer's request would show the difference as a change.
+ */
+function withoutEmptyVenueSocial(show: Show): Show {
+  if (show.venueSocial !== '') return show;
+  const rest = { ...show };
+  delete rest.venueSocial;
+  return rest;
+}
+
+/**
  * The patch laid over the show, with the hosts set the way the show page
  * sets them: an empty name is no host at all, a different name typed over a
  * host picked from the Rolodex is a different person, and one host left in
@@ -125,7 +138,7 @@ function validatePatch(value: unknown, allowed: Record<string, unknown>): ShowPa
 function applyPatch(show: Show, patch: ShowPatch): Show {
   const { host, hostSocial, coHost, coHostSocial, ...details } = patch;
   const edits = { host: { name: host, social: hostSocial }, coHost: { name: coHost, social: coHostSocial } };
-  let updated: Show = { ...show, ...details };
+  let updated: Show = withoutEmptyVenueSocial({ ...show, ...details });
   for (const slot of HOST_SLOTS) {
     const edit = edits[slot];
     if (edit.name === undefined && edit.social === undefined) continue;
@@ -173,12 +186,12 @@ export async function handleShowTool(db: Client, grant: AssistantGrant, name: st
     // As the New Show form leaves it: the lineup and the running order to
     // work on and every other section one tap away, and no Scenes list until
     // the producer asks for one (an empty list is what switches it on).
-    const show: Show = {
+    const show: Show = withoutEmptyVenueSocial({
       id: crypto.randomUUID(), name: patch.name, date: '', time: '', location: '', venueName: '', status: 'upcoming',
       performers: [], artists: [], schedule: [], hosts: [], djSongs: [], staff: [], vendors: [], expenses: [],
       hiddenSections: hiddenFromSelected(DEFAULT_SECTIONS),
       createdAt: now, updatedAt: now, ...patch,
-    };
+    });
     return { show: showDetail(show), revision: await saveShow(ctx, show, null) };
   }
 

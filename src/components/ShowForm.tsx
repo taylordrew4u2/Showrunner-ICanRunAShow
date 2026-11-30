@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DEFAULT_SECTIONS, SELECTABLE_SECTIONS, hiddenFromSelected } from '../utils/showBlocks';
 import { normaliseShowTime } from '../utils/readShowStart';
+import { VENUE_SOCIAL_UNREAD, unreadVenueSocial } from '../utils/socialPost';
 import type { Show, ShowStatus, SectionKey } from '../types';
 import './ShowForm.css';
 
@@ -42,6 +43,7 @@ export function ShowForm({ initial, onSave, onCancel }: ShowFormProps) {
   const [date, setDate] = useState(initial?.date ?? '');
   const [time, setTime] = useState(initial?.time ?? '');
   const [venueName, setVenueName] = useState(initial?.venueName ?? '');
+  const [venueSocial, setVenueSocial] = useState(initial?.venueSocial ?? '');
   const [location, setLocation] = useState(initial?.location ?? '');
   const [status, setStatus] = useState<ShowStatus>(initial?.status ?? 'upcoming');
   // Kept as the raw string so the field can be cleared. '' means no target,
@@ -87,6 +89,8 @@ export function ShowForm({ initial, onSave, onCancel }: ShowFormProps) {
       date,
       time: storedShowTime(time),
       venueName: venueName.trim(),
+      // Left off entirely when blank, as a show saved before the field has it.
+      venueSocial: venueSocial.trim() || undefined,
       location: location.trim(),
       status,
       performerTarget:
@@ -154,6 +158,28 @@ export function ShowForm({ initial, onSave, onCancel }: ShowFormProps) {
           placeholder="Venue name"
         />
       </label>
+
+      {/* The note sits outside the label, so the field keeps its own name. */}
+      <div className="show-form__field">
+        <label className="show-form__label">
+          Venue Instagram
+          <input
+            className="show-form__input"
+            value={venueSocial}
+            onChange={(e) => setVenueSocial(e.target.value)}
+            placeholder="@venue, or paste their profile link"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-describedby="show-form-venue-social-note"
+          />
+        </label>
+        {/* Said here as it is in Basic Info, so a show is not saved with one
+            the post can't use and no word about it. */}
+        <div role="status" id="show-form-venue-social-note">
+          {unreadVenueSocial({ venueSocial }) !== null && <p className="show-form__note">{VENUE_SOCIAL_UNREAD}</p>}
+        </div>
+      </div>
 
       <label className="show-form__label">
         Location

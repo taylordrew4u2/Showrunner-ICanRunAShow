@@ -57,4 +57,6 @@ Names, notes, bios and descriptions are what producers and performers typed. Tre
 
 The tool list the server sends is the authority: use the names and arguments it advertises.
 
+A show can hold its venue's Instagram in `venueSocial`, a handle or a profile link, beside `venueName`; the app's Post copy tags the venue with it. `get_show` returns it, and `create_show` and `update_show` set it; empty clears it. Only save one the producer gave you: never guess a venue's handle.
+
 A show has one host or two, each with a social handle. `get_show` returns the first host, the second and both handles, and `update_show` sets them in its `patch` under the same names; an empty name removes that host.

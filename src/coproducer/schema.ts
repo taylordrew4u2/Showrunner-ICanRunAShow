@@ -207,6 +207,7 @@ const SHOW = object({
   time: req(SHORT),
   location: req(SHORT),
   venueName: req(SHORT),
+  venueSocial: SHORT,
   status: req(oneOf(SHOW_STATUSES)),
   ticketLink: URL_LEAF,
   flyer: MEDIA,

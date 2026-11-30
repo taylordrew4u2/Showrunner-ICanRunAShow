@@ -6,7 +6,8 @@
  * untagged. Both halves are already in the show record, so the caption is built
  * from the booking itself and cannot drift out of date the way a hand-written
  * post does. Anyone with no handle saved is named rather than silently dropped,
- * because a missing tag is only noticed by the person who was missed.
+ * because a missing tag is only noticed by the person who was missed. The room
+ * is tagged the same way, and a venue with no handle is said to be untagged.
  *
  * Surprise guests are the one deliberate exception: a post is the most public
  * thing the app writes, and naming or tagging them in it is the spoiler the
@@ -33,6 +34,18 @@ export interface SocialPost {
   tags: string[];
   /** People on the bill with no handle saved. */
   untagged: string[];
+  /**
+   * The venue's name when the show names one and has no handle for it, so the
+   * post screen can say the room is not tagged. Null when it is tagged, and
+   * when no venue is named. Apart from `untagged`, which is a list of people.
+   */
+  untaggedVenue: string | null;
+  /**
+   * What is saved as the venue's Instagram when it cannot be read as a handle
+   * or a profile link, so the post screen can say that and not "none saved".
+   * Null when it reads, and when nothing is saved.
+   */
+  unreadVenueSocial: string | null;
   /** Surprise guests, left out of all of the above on purpose. */
   withheld: string[];
 }
@@ -62,6 +75,84 @@ function postedHosts(show: Show): PostedHost[] {
     .map((h) => ({ name: h.name.trim(), handle: onBill(h.name.trim()) }));
 }
 
+/**
+ * How a web address ends. Only the endings a room's own site is likely to
+ * have: the list decides whether "theroom.com" is a website or a handle with
+ * a dot in it, and a wrong guess either way is said on the screen.
+ */
+const WEB_ENDINGS = new Set([
+  'com', 'net', 'org', 'co', 'io', 'info', 'biz', 'us', 'uk', 'ca', 'au', 'nyc', 'bar', 'club', 'live', 'events', 'tickets',
+]);
+
+/**
+ * A website typed where the Instagram goes: "theroom.com", "www.theroom.com".
+ *
+ * A performer's field is nearly always a handle, so there a dotted word is
+ * read as one. A venue is the one place a website gets pasted, and tagging
+ * "@theroom.com" tags nobody. Starting it with @ says it is a handle.
+ */
+function isWebsite(text: string): boolean {
+  if (text.startsWith('@') || /[\s/]/.test(text)) return false;
+  if (/^www\./i.test(text)) return true;
+  const ending = /\.([a-z]+)$/i.exec(text)?.[1].toLowerCase();
+  return ending !== undefined && WEB_ENDINGS.has(ending);
+}
+
+/** The venue's handle, read the way a performer's is. Null when there is none to tag. */
+export function venueHandle(show: Pick<Show, 'venueSocial'>): string | null {
+  const typed = show.venueSocial?.trim();
+  if (!typed || isWebsite(typed)) return null;
+  return toHandle(typed);
+}
+
+/**
+ * What is saved as the venue's Instagram when it cannot be read as a handle
+ * or a profile link: a link to one post, a website, two handles. Null when it
+ * reads, and when nothing is saved. The screens that take it say so, so the
+ * producer is not told to add one they have already typed.
+ */
+export function unreadVenueSocial(show: Pick<Show, 'venueSocial'>): string | null {
+  const typed = show.venueSocial?.trim();
+  return typed && !venueHandle(show) ? typed : null;
+}
+
+/** What the screens say under the field when it cannot be read. */
+export const VENUE_SOCIAL_UNREAD =
+  "This doesn't read as a handle or a profile link, so the venue won't be tagged in Post copy. A handle starts with @.";
+
+/**
+ * Handles typed into the venue's name itself, "The Room @theroom": how a room
+ * was tagged before it had a field of its own. Not an email address.
+ */
+function handlesInVenueName(show: Pick<Show, 'venueName'>): string[] {
+  return [...(show.venueName ?? '').matchAll(/(?:^|[^\w.@])(@[\w.]*\w)/g)].map((match) => match[1]);
+}
+
+/** Every handle the venue is tagged by: its own first, then any in its name. */
+function venueTags(show: Show): string[] {
+  const own = venueHandle(show);
+  return [...(own ? [own] : []), ...handlesInVenueName(show)];
+}
+
+/**
+ * "The Room @theroom", the name alone, or the handle alone when no venue is
+ * named. A name that already carries the handle is not given it twice.
+ */
+function venueWithHandle(show: Show): string {
+  const handle = venueHandle(show);
+  const inName = handlesInVenueName(show).some((typed) => typed.toLowerCase() === handle?.toLowerCase());
+  return [show.venueName?.trim(), inName ? null : handle].filter(Boolean).join(' ');
+}
+
+/**
+ * The venue named on a show that has no handle to tag it by. Null otherwise,
+ * and when the handle is in the name, where the caption already tags it.
+ */
+export function untaggedVenue(show: Show): string | null {
+  const name = show.venueName?.trim();
+  return name && venueTags(show).length === 0 ? name : null;
+}
+
 /** "Hosted by …", one host or two, each with their handle when there is one to tag. */
 export function hostLine(show: Show): string | null {
   const hosts = postedHosts(show);
@@ -84,11 +175,15 @@ function billedFrom(show: Show): Billed[] {
   return [...performers, ...artists];
 }
 
-/** Every handle in the post, the hosts' and then the bill's in billing order, without repeats. */
+/**
+ * Every handle in the post, in the order the caption gives them: the venue's,
+ * the hosts' and then the bill's in billing order, without repeats.
+ */
 export function postTags(show: Show): string[] {
   const seen = new Set<string>();
   const tags: string[] = [];
   const handles = [
+    ...venueTags(show),
     ...postedHosts(show).map((host) => host.handle),
     ...billedFrom(show).map((person) => toHandle(person.socialMedia)),
   ];
@@ -128,7 +223,9 @@ export function buildSocialPost(show: Show): SocialPost {
 
   lines.push(show.name.toUpperCase());
 
-  const where = [show.venueName, show.location].filter(Boolean).join(', ');
+  // The venue's handle sits beside its name, the way a performer's does, so
+  // the room is tagged where it is named and not only in the line of tags.
+  const where = [venueWithHandle(show), show.location].filter(Boolean).join(', ');
   // In words, the way every other screen prints them: the date input stores
   // "2026-09-24", and that is not a line anyone pastes under a flyer.
   const day = parseShowDate(show.date);
@@ -166,5 +263,12 @@ export function buildSocialPost(show: Show): SocialPost {
   const withheld = surpriseGuests([...show.performers, ...(show.artists ?? [])])
     .map((person) => person.name.trim())
     .filter(Boolean);
-  return { text: lines.join('\n'), tags, untagged: untaggedNames(show), withheld };
+  return {
+    text: lines.join('\n'),
+    tags,
+    untagged: untaggedNames(show),
+    untaggedVenue: untaggedVenue(show),
+    unreadVenueSocial: unreadVenueSocial(show),
+    withheld,
+  };
 }

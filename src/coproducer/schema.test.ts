@@ -363,6 +363,16 @@ describe('what a request may touch', () => {
     }
   });
 
+  it('lets the venue’s Instagram be set, changed and cleared like the venue name', () => {
+    expect(ok(update({}, { venueSocial: '@theatticroom' }, ['venueSocial']))).toBe(true);
+    expect(ok(update({ venueSocial: '@thebasementroom' }, { venueSocial: 'https://instagram.com/theatticroom' }))).toBe(true);
+    expect(ok(update({ venueSocial: '@thebasementroom' }, {}, ['venueSocial']))).toBe(true);
+    expect(ok(update({}, { venueSocial: 7 as never }, ['venueSocial']))).toBe(false);
+    // Served with the show, and dropped from one where it is not text.
+    expect(sanitizeShow(fullShow())!.venueSocial).toBe('@thebasementroom');
+    expect('venueSocial' in sanitizeShow({ ...fullShow(), venueSocial: ['@x'] })!).toBe(false);
+  });
+
   it('refuses a key outside the ones it names, and naming none', () => {
     expect(ok(update({ name: 'A' }, { name: 'B', venueName: 'C' }, ['name']))).toBe(false);
     expect(ok(update({}, {}, []))).toBe(false);

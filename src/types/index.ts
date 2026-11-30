@@ -289,6 +289,12 @@ export interface Show {
   time: string;
   location: string;
   venueName: string;
+  /**
+   * The venue's Instagram: a handle or a pasted profile link, typed beside
+   * the venue name. Optional, and a show saved before there was one simply
+   * has none; the post then says the venue is not tagged.
+   */
+  venueSocial?: string;
   status: ShowStatus;
   ticketLink?: string;
   /**
