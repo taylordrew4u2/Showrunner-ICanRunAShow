@@ -119,6 +119,19 @@ describe('handing over an approved download', () => {
     expect(vi.mocked(gatherHeadshots).mock.calls[1][0].map((p) => p.id)).toEqual(['p1', 'p2']);
   });
 
+  it('adds the hosts’ faces from the Rolodex to both packs', async () => {
+    const hosted = {
+      shows: [{ ...data.shows[0], host: 'Jo Park', hostComicId: 'c-host' }],
+      settings: { ...data.settings, potentialComics: [...(data.settings.potentialComics ?? []), { id: 'c-host', name: 'Jo Park', photo: 'media:33333333-aaaa-bbbb-cccc-000000000009#1' }] },
+    };
+    for (const includesGuests of [false, true]) {
+      vi.mocked(gatherHeadshots).mockClear();
+      const prepared = await prepareApproved(approved({ type: 'headshot-pack', showId: 'show1', includesGuests }), hosted);
+      expect(prepared).not.toBeNull();
+      expect(vi.mocked(gatherHeadshots).mock.calls[0][0].map((p) => p.name).at(-1)).toBe('Jo Park');
+    }
+  });
+
   it('opens the share sheet on an iPhone, inside the allowance', async () => {
     vi.stubGlobal('navigator', {
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',

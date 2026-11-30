@@ -13,6 +13,8 @@ import {
   exportNote,
   gatherHeadshots,
   headshotButtonLabel,
+  hostHeadshots,
+  withHostHeadshots,
   headshotZip,
   imageExtension,
   loadHeadshot,
@@ -420,5 +422,52 @@ describe('handing over the zip', () => {
     const text = new TextDecoder().decode(bytes);
     expect(text).toContain('Jane Doe.jpg');
     expect(text).toContain('Zoë.png');
+  });
+});
+
+describe('the hosts in the headshot pack', () => {
+  const person = (name: string, photo?: string): Performer => ({ id: name, name, photo });
+  const rolodex = [
+    { id: 'c-jo', name: 'Jo Park', photo: 'media:jo#1' },
+    { id: 'c-mona', name: 'Mona Sable', photo: ' media:mona#1 ' },
+    { id: 'c-bare', name: 'No Photo' },
+  ];
+
+  it('takes each host\'s face from the Rolodex entry they were picked from', () => {
+    expect(hostHeadshots({ host: 'Jo Park', hostComicId: 'c-jo', coHost: 'Mona Sable', coHostComicId: 'c-mona' }, rolodex)).toEqual([
+      { id: 'host:host', name: 'Jo Park', photo: 'media:jo#1', comicId: 'c-jo' },
+      { id: 'host:coHost', name: 'Mona Sable', photo: 'media:mona#1', comicId: 'c-mona' },
+    ]);
+  });
+
+  it('has nothing for a host who was only typed in, has no photo on file, or is gone from the Rolodex', () => {
+    expect(hostHeadshots({ host: 'Jo Park' }, rolodex)).toEqual([]);
+    expect(hostHeadshots({ host: 'No Photo', hostComicId: 'c-bare' }, rolodex)).toEqual([]);
+    expect(hostHeadshots({ host: 'Jo Park', hostComicId: 'c-deleted' }, rolodex)).toEqual([]);
+    expect(hostHeadshots({ host: '  ', hostComicId: 'c-jo' }, rolodex)).toEqual([]);
+    expect(hostHeadshots({ host: 'Jo Park', hostComicId: 'c-jo' })).toEqual([]);
+  });
+
+  it('adds the hosts after the bill, so a nameless slot keeps its place in the running order', () => {
+    const bill = [person('Dev Okonjo', 'media:dev#1'), person('', 'media:x#1')];
+    const hosts = hostHeadshots({ host: 'Jo Park', hostComicId: 'c-jo' }, rolodex);
+    expect(withHostHeadshots(bill, hosts).map((p) => p.name)).toEqual(['Dev Okonjo', '', 'Jo Park']);
+    expect(withHostHeadshots(bill)).toEqual(bill);
+  });
+
+  it('does not put a host in twice when they are performing too, whatever the case', () => {
+    const hosts = hostHeadshots({ host: 'Jo Park', hostComicId: 'c-jo' }, rolodex);
+    expect(withHostHeadshots([person(' jo park ', 'media:bill#1')], hosts).map((p) => p.photo)).toEqual(['media:bill#1']);
+    // On the bill with no photo of their own: the Rolodex one is the only face there is.
+    expect(withHostHeadshots([person('Jo Park')], hosts).map((p) => p.photo)).toEqual([undefined, 'media:jo#1']);
+    // One person in both host slots is still one face.
+    expect(withHostHeadshots([], [...hosts, ...hosts])).toHaveLength(1);
+  });
+
+  it('names the host\'s file after them, like everyone else\'s', async () => {
+    const hosts = hostHeadshots({ host: 'Jo Park', hostComicId: 'c-jo' }, rolodex);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { files } = await gatherHeadshots(withHostHeadshots([person('Dev Okonjo', 'media:dev#1')], hosts), async () => ({ bytes: png, type: 'image/png' }));
+    expect(files.map((file) => file.fileName)).toEqual(['Dev Okonjo.png', 'Jo Park.png']);
   });
 });

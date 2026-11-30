@@ -113,3 +113,33 @@ describe('surprise guests and the headshots', () => {
     expect(html).not.toContain('Surprise guests');
   });
 });
+
+describe('the hosts and the headshots', () => {
+  const host = (name: string, photo: string): Performer => ({ id: `host:${name}`, name, photo });
+  const bill = [performer('Jane Doe', 'media:a#1'), guest('Secret Star', 'media:b#1')];
+
+  it('counts a host\'s face in the download, and in the one with surprise guests', () => {
+    const hosts = [host('Jo Park', 'media:jo#1')];
+    expect(renderToStaticMarkup(createElement(HeadshotExport, { performers: bill, hosts }))).toContain('Download 2 headshots<');
+    expect(renderToStaticMarkup(createElement(HeadshotExport, { performers: bill, hosts, includesGuests: true })))
+      .toContain('Download 3 headshots with surprise guests');
+  });
+
+  it('counts a host who is also on the bill once', () => {
+    const html = renderToStaticMarkup(createElement(HeadshotExport, { performers: bill, hosts: [host('jane doe', 'media:jo#1')] }));
+    expect(html).toContain('Download 1 headshot<');
+  });
+
+  it('offers the download for a host alone, and says hosts are included', () => {
+    const html = renderToStaticMarkup(createElement(LineupActions, { performers: [performer('Jane Doe')], hosts: [host('Jo Park', 'media:jo#1')] }));
+    expect(html).toContain('Download 1 headshot<');
+    expect(html).toContain('Hosts are included.');
+    // No guest has a photo, so there is still no second button.
+    expect(html).not.toContain('with surprise guests');
+  });
+
+  it('says nothing about hosts when none has a face to add', () => {
+    const html = renderToStaticMarkup(createElement(LineupActions, { performers: [performer('Jane Doe', 'media:a#1')], hosts: [] }));
+    expect(html).not.toContain('Hosts are included.');
+  });
+});

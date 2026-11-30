@@ -63,8 +63,17 @@ test.describe('post copy', () => {
 
     // The person with nothing saved is named, not silently left off.
     await expect(page.locator('.announce__missing')).toContainText('Dev Okonjo');
-    await page.getByRole('button', {name:'Copy tags (1)', exact:true}).click();
-    expect(await page.evaluate(() => sessionStorage.getItem('copied-text'))).toBe('@monasable');
+
+    // The venue has no Instagram saved, and a post has to tag it: nothing
+    // copies until one is typed, right here, and it lands in the caption.
+    await expect(page.locator('.announce__required')).toContainText("Add the venue's Instagram to copy this post.");
+    await expect(page.getByRole('button', {name:'Copy tags (1)', exact:true})).toBeDisabled();
+    await expect(page.getByRole('button', {name:'Copy everything', exact:true})).toBeDisabled();
+    await page.locator('#announce-venue-social').fill('@thecellar.example');
+    await expect(caption).toHaveValue(/The Cellar @thecellar\.example/);
+    await expect(page.locator('.announce__required')).not.toContainText("Add the venue's Instagram");
+    await page.getByRole('button', {name:'Copy tags (2)', exact:true}).click();
+    expect(await page.evaluate(() => sessionStorage.getItem('copied-text'))).toBe('@thecellar.example @monasable');
     await caption.fill((await caption.inputValue()) + '\nSee you there!');
     await page.getByRole('button', {name:'Copy everything', exact:true}).click();
     expect(await page.evaluate(() => sessionStorage.getItem('copied-text'))).toBe(await caption.inputValue());
@@ -72,8 +81,13 @@ test.describe('post copy', () => {
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
       configurable:true, value:{writeText:async () => {throw new Error('denied');}},
     }));
-    await page.getByRole('button', {name:'Copy tags (1)', exact:true}).click();
+    await page.getByRole('button', {name:'Copy tags (2)', exact:true}).click();
     await expect(page.locator('.announce__failed')).toContainText("Couldn't reach the clipboard");
+
+    // Typed in the post, saved with the show: Basic Info has it too.
+    await page.locator('.announce').getByRole('button', {name:'Close', exact:true}).click();
+    await openSection(page, 'Basic Info');
+    await expect(page.getByLabel('Venue Instagram', { exact: true })).toHaveValue('@thecellar.example');
   });
 
   test('tags the venue from the Instagram typed beside its name, and says when there is none', async ({ page, context }) => {
@@ -133,8 +147,9 @@ test.describe('post copy', () => {
     await expect(caption).toHaveValue(/The Room Upstairs/);
     await expect(caption).not.toHaveValue(/@roomupstairs/);
     await expect(page.locator('.announce__missing')).toContainText('No Instagram saved for the venue, The Room Upstairs');
-    await page.getByRole('button', {name:'Copy tags (1)', exact:true}).click();
-    expect(await page.evaluate(() => sessionStorage.getItem('copied-text'))).toBe('@monasable');
+    // And nothing copies without it.
+    await expect(page.getByRole('button', {name:'Copy tags (1)', exact:true})).toBeDisabled();
+    await expect(page.getByRole('button', {name:'Copy everything', exact:true})).toBeDisabled();
     await closePost();
 
     // Typed as a bare handle this time, on the show itself.
@@ -188,7 +203,8 @@ test.describe('post copy', () => {
     await expect(caption).not.toHaveValue(/@p\b|abc123/);
     await expect(page.locator('.announce__missing')).toContainText("The venue's Instagram, “https://www.instagram.com/p/abc123/”, doesn't read as a handle or a profile link");
     await expect(page.locator('.announce__missing')).not.toContainText('No Instagram saved');
-    await expect(page.getByRole('button', {name:'Copy tags (1)', exact:true})).toBeVisible();
+    await expect(page.getByRole('button', {name:'Copy tags (1)', exact:true})).toBeDisabled();
+    await expect(page.locator('#announce-venue-note')).toContainText("doesn't read as a handle or a profile link");
     await closePost();
 
     // Basic Info says the same under the field, which is still named only "Venue Instagram".

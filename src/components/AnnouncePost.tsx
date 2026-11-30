@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Show } from '../types';
-import { buildSocialPost, type SocialPost } from '../utils/socialPost';
+import { buildSocialPost, VENUE_SOCIAL_UNREAD, type SocialPost } from '../utils/socialPost';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { copyText } from '../coproducer/gates';
@@ -11,6 +11,11 @@ import './AnnouncePost.css';
 interface AnnouncePostProps {
   show: Show;
   onClose: () => void;
+  /**
+   * Saves a change to the show, the way Basic Info does. With it the screen
+   * takes the venue's Instagram itself; without it, it says where to add one.
+   */
+  onUpdate?: (updates: Partial<Show>) => void;
 }
 
 type Copied = 'none' | 'post' | 'tags' | 'failed';
@@ -39,10 +44,19 @@ function untaggedVenueNote(post: SocialPost): string | null {
  * record, so it cannot drift out of date, and it stays editable text because
  * the caption is the producer's voice, not the app's.
  */
-export function AnnouncePost({ show, onClose }: AnnouncePostProps) {
+export function AnnouncePost({ show, onClose, onUpdate }: AnnouncePostProps) {
   const post = useMemo(() => buildSocialPost(show), [show]);
   const venueNote = untaggedVenueNote(post);
-  const [text, setText] = useState(post.text);
+  // A post has to tag the venue. Until it does there is nothing to copy, and
+  // the caption is not yet the producer's to edit: it follows the booking, so
+  // the handle lands in it the moment one is typed below.
+  const held = !post.venueTagged;
+  // Asked for once, and kept on screen while it is typed: "@t" already reads
+  // as a handle, and a field that vanished at the first letter could not be
+  // finished.
+  const [askedForVenue] = useState(held);
+  const [edited, setEdited] = useState<string | null>(null);
+  const text = held ? post.text : edited ?? post.text;
   const [copied, setCopied] = useState<Copied>('none');
   const review = useReview();
 
@@ -74,11 +88,52 @@ export function AnnouncePost({ show, onClose }: AnnouncePostProps) {
         <textarea
           className="announce__text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setEdited(e.target.value)}
+          readOnly={held}
           rows={12}
           spellCheck
           aria-label="Post caption"
         />
+
+        {askedForVenue && (
+          <div className="announce__required" role="group" aria-label="Venue Instagram, required">
+            {held && (
+              <p className="announce__required-why" id="announce-venue-why">
+                <Icon name="alert" size={14} aria-hidden />
+                <span>
+                  Add the venue's Instagram to copy this post.
+                  {!onUpdate && ' Type it beside the venue name in Basic Info.'}
+                </span>
+              </p>
+            )}
+            {onUpdate && (
+              <>
+                <label className="announce__required-label" htmlFor="announce-venue-social">Venue Instagram</label>
+                <input
+                  id="announce-venue-social"
+                  className="announce__required-input"
+                  value={show.venueSocial ?? ''}
+                  // Saved to the show as it is typed, as the same field in Basic Info is.
+                  onChange={(e) => onUpdate({ venueSocial: e.target.value || undefined })}
+                  onBlur={(e) => {
+                    const tidy = e.target.value.trim();
+                    if (tidy !== e.target.value) onUpdate({ venueSocial: tidy || undefined });
+                  }}
+                  placeholder="@venue, or paste their profile link"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  aria-invalid={held}
+                  aria-describedby="announce-venue-why announce-venue-note"
+                />
+                <p className="announce__required-note" role="status" id="announce-venue-note">
+                  {post.unreadVenueSocial ? VENUE_SOCIAL_UNREAD : held ? 'Saved with this show, beside the venue name in Basic Info.' : 'Saved. The venue is tagged in the caption above.'}
+                </p>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Said, so a guest missing from the caption reads as the app keeping
             the secret rather than as someone the post forgot. */}
@@ -116,7 +171,17 @@ export function AnnouncePost({ show, onClose }: AnnouncePostProps) {
           <button className="btn btn--ghost" onClick={onClose}>
             Close
           </button>
-          {review.active ? (
+          {held ? (
+            <>
+              {/* Shown, and not to be pressed: what is missing is said above. */}
+              <button className="btn btn--secondary" disabled aria-describedby="announce-venue-why">
+                {`Copy tags (${post.tags.length})`}
+              </button>
+              <button className="btn btn--primary" disabled aria-describedby="announce-venue-why">
+                Copy everything
+              </button>
+            </>
+          ) : review.active ? (
             <>
               {/* Asked for exactly as it stands: the owner sees this text in full. */}
               {post.tags.length > 0 && (

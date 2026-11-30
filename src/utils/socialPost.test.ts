@@ -222,6 +222,70 @@ describe('a post with a surprise guest on the bill', () => {
   });
 });
 
+describe('a post has to tag the venue', () => {
+  it('says the venue is tagged from its Instagram, or from a handle in its name', () => {
+    expect(buildSocialPost(show({ venueSocial: '@thecellarroom' })).venueTagged).toBe(true);
+    expect(buildSocialPost(show({ venueSocial: 'https://www.instagram.com/thecellarroom/' })).venueTagged).toBe(true);
+    expect(buildSocialPost(show({ venueName: 'The Cellar @thecellarroom' })).venueTagged).toBe(true);
+    // No venue named, and still tagged by its handle alone.
+    expect(buildSocialPost(show({ venueName: '', venueSocial: '@thecellarroom' })).venueTagged).toBe(true);
+  });
+
+  it('says it is not when none is saved, when what is saved cannot be read, and when no venue is named', () => {
+    expect(buildSocialPost(show()).venueTagged).toBe(false);
+    expect(buildSocialPost(show({ venueSocial: 'thecellar.com' })).venueTagged).toBe(false);
+    expect(buildSocialPost(show({ venueSocial: 'https://www.instagram.com/p/abc123/' })).venueTagged).toBe(false);
+    expect(buildSocialPost(show({ venueName: '' })).venueTagged).toBe(false);
+  });
+});
+
+describe('a post whose host is also flagged as a surprise guest', () => {
+  // The producer typed them into the Host field, so the post names them as
+  // host. The two notes under the caption must not then contradict that.
+  const guests = [
+    { id: 'p1', name: 'Renata Cruz', socialMedia: '@renatadoesbits' },
+    { id: 'g1', name: ' secret ', socialMedia: '@secretact', surpriseGuest: true },
+    { id: 'g2', name: 'Rae Sun', surpriseGuest: true },
+  ];
+
+  it('names them as host, and does not say they were left off or have no handle', () => {
+    const post = buildSocialPost(show({ host: 'Secret', performers: guests }));
+    expect(post.text).toContain('Hosted by Secret');
+    expect(post.untagged).toEqual([]);
+    expect(untaggedNames(show({ host: 'Secret', performers: guests }))).toEqual([]);
+    // Rae Sun is still a secret; the host is not.
+    expect(post.withheld).toEqual(['Rae Sun']);
+    // Still not handed the guest's handle, and still off the bill lines.
+    expect(post.text).not.toContain('@secretact');
+    expect(post.tags).toEqual(['@renatadoesbits']);
+    expect(post.text.match(/secret/gi)).toHaveLength(1);
+  });
+
+  it('does the same for someone marked hosting on the older hosts list', () => {
+    const hosted = show({ hosts: [{ id: 'h1', name: 'SECRET', isHosting: true }], performers: guests });
+    const post = buildSocialPost(hosted);
+    expect(post.text).toContain('Hosted by SECRET');
+    expect(post.untagged).toEqual([]);
+    expect(post.withheld).toEqual(['Rae Sun']);
+  });
+
+  it('does the same for a second host, and for a surprise guest among the artists', () => {
+    const post = buildSocialPost(show({
+      host: 'Jo Park', hostSocial: '@jopark', coHost: 'Secret',
+      artists: [{ id: 'a1', name: 'Secret', surpriseGuest: true }] as Show['artists'],
+    }));
+    expect(post.text).toContain('Hosted by Jo Park @jopark and Secret');
+    expect(post.untagged).toEqual([]);
+    expect(post.withheld).toEqual([]);
+  });
+
+  it('still chases a host with no handle who is nobody\'s surprise', () => {
+    const post = buildSocialPost(show({ host: 'Jo Park', performers: guests }));
+    expect(post.untagged).toEqual(['Jo Park']);
+    expect(post.withheld).toEqual(['secret', 'Rae Sun']);
+  });
+});
+
 describe('a post for a night with hosts and their handles', () => {
   const bill = [
     { id: 'p1', name: 'Renata Cruz', socialMedia: '@renatadoesbits' },

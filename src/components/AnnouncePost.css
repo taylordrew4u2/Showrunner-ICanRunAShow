@@ -70,6 +70,60 @@
   line-height: 1.45;
 }
 
+/* The one thing the post cannot go without, asked for where it is missed. */
+.announce__required {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.announce__required-why {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--danger-text);
+  line-height: 1.45;
+}
+
+.announce__required-label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.announce__required-input {
+  width: 100%;
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-md);
+}
+
+.announce__required-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.announce__required-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.announce__text[readonly] {
+  color: var(--text-muted);
+}
+
 .announce__actions {
   display: flex;
   flex-wrap: wrap;

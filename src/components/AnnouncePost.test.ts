@@ -66,3 +66,93 @@ describe('what the post screen says is not tagged', () => {
     expect(html).toContain('Copy tags (1)');
   });
 });
+
+describe('what the post screen says about a host who is also a surprise guest', () => {
+  const withheldNote = (html: string) => /<p class="announce__withheld">.*?<span>(.*?)<\/span><\/p>/s.exec(html)?.[1] ?? null;
+  const secret = { id: 'g1', name: 'Secret', surpriseGuest: true };
+
+  it('names them as host without saying they were left off or have no handle', () => {
+    const html = render({ venueSocial: '@thecellarroom', host: 'Secret', performers: [secret] });
+    expect(html).toContain('Hosted by Secret');
+    expect(withheldNote(html)).toBeNull();
+    expect(note(html)).toBeNull();
+  });
+
+  it('says the same for someone marked hosting on the older hosts list', () => {
+    const html = render({ venueSocial: '@thecellarroom', hosts: [{ id: 'h1', name: ' secret ', isHosting: true }], performers: [secret] });
+    expect(html).toContain('Hosted by secret');
+    expect(withheldNote(html)).toBeNull();
+    expect(note(html)).toBeNull();
+  });
+
+  it('still says who else was left off', () => {
+    const html = render({
+      venueSocial: '@thecellarroom', host: 'Secret',
+      performers: [secret, { id: 'g2', name: 'Rae Sun', surpriseGuest: true }],
+    });
+    expect(withheldNote(html)).toBe('Left off as a surprise guest: Rae Sun.');
+    expect(note(html)).toBeNull();
+  });
+});
+
+describe('the post cannot be copied until the venue is tagged', () => {
+  const people = [{ id: 'p1', name: 'Dev Okonjo', socialMedia: '@devokonjo' }];
+  const withField = (over: Partial<Show> = {}) =>
+    renderToStaticMarkup(createElement(AnnouncePost, { show: show(over), onClose: () => undefined, onUpdate: () => undefined }))
+      .replace(/<!-- -->/g, '')
+      .replace(/&#x27;/g, "'");
+  /** The copy buttons as rendered: their words, and whether each can be pressed. */
+  const copyButtons = (html: string) =>
+    [...html.matchAll(/<button class="btn btn--(?:secondary|primary)"([^>]*)>(.*?)<\/button>/g)].map((match) => ({
+      says: match[2],
+      held: /\sdisabled=""/.test(match[1]),
+    }));
+  const required = (html: string) => /<div class="announce__required"[^>]*>(.*?)<\/div>/s.exec(html)?.[1] ?? null;
+
+  it('holds both copy buttons and says why when no venue Instagram is saved', () => {
+    const html = withField({ performers: people });
+    expect(copyButtons(html)).toEqual([
+      { says: 'Copy tags (1)', held: true },
+      { says: 'Copy everything', held: true },
+    ]);
+    expect(required(html)).toContain("Add the venue's Instagram to copy this post.");
+    // The field is right there, named as it is in Basic Info, and marked required.
+    expect(html).toMatch(/<input[^>]*id="announce-venue-social"[^>]*required=""/);
+    expect(html).toContain('<label class="announce__required-label" for="announce-venue-social">Venue Instagram</label>');
+  });
+
+  it('holds them when what is saved cannot be read, and when no venue is named at all', () => {
+    for (const over of [{ venueSocial: 'thecellar.com' }, { venueName: '' }]) {
+      const html = withField({ performers: people, ...over });
+      expect(copyButtons(html).map((button) => button.held)).toEqual([true, true]);
+      expect(required(html)).not.toBeNull();
+    }
+    expect(withField({ venueSocial: 'thecellar.com' })).toContain(
+      "This doesn't read as a handle or a profile link, so the venue won't be tagged in Post copy. A handle starts with @.",
+    );
+  });
+
+  it('lets the post be copied, and asks for nothing, once the venue is tagged', () => {
+    for (const over of [{ venueSocial: '@thecellarroom' }, { venueName: 'The Cellar @thecellarroom' }]) {
+      const html = withField({ performers: people, ...over });
+      expect(copyButtons(html)).toEqual([
+        { says: 'Copy tags (2)', held: false },
+        { says: 'Copy everything', held: false },
+      ]);
+      expect(required(html)).toBeNull();
+      expect(html).not.toContain('announce-venue-social');
+    }
+  });
+
+  it('keeps the caption from being edited until then, so the handle lands in it when added', () => {
+    expect(withField()).toMatch(/<textarea[^>]*readOnly=""/);
+    expect(withField({ venueSocial: '@thecellarroom' })).not.toMatch(/<textarea[^>]*readOnly=""/);
+  });
+
+  it('says where to add it when the screen cannot save it itself', () => {
+    const html = render({ performers: people });
+    expect(required(html)).toContain('beside the venue name in Basic Info');
+    expect(html).not.toContain('announce-venue-social');
+    expect(copyButtons(html).map((button) => button.held)).toEqual([true, true]);
+  });
+});

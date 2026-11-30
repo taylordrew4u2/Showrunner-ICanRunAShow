@@ -11,6 +11,7 @@ import { PerformersSection } from './sections/PerformersSection';
 import { PerformerContracts } from './sections/PerformerContracts';
 import { AnnouncePost } from './AnnouncePost';
 import { LineupActions } from './LineupActions';
+import { hostHeadshots } from '../utils/headshotExport';
 import { ArtistsSection } from './sections/ArtistsSection';
 import { ScheduleSection } from './sections/ScheduleSection';
 import { ShowTimeline } from './ShowTimeline';
@@ -462,6 +463,8 @@ export function ShowDetail({
   }, [settings.potentialComics, show.performers]);
 
   const rolodexTerm = getRolodexTerm(settings);
+  // The hosts' photos live on their Rolodex entries; the headshot download takes them from there.
+  const hostFaces = useMemo(() => hostHeadshots(show, settings.potentialComics), [show, settings.potentialComics]);
   /**
    * Names to suggest under the Host field, each carrying where it came from.
    *
@@ -734,6 +737,7 @@ export function ShowDetail({
       preview: performersSummary(show.performers),
       content: <PerformersSection
         showId={show.id}
+        hostFaces={hostFaces}
         openProfile={openProfile}
         performers={show.performers}
         potentialComics={settings.potentialComics}
@@ -1039,7 +1043,7 @@ export function ShowDetail({
         </h2>
 
         {!isExpanded && section.key === 'performers' && <div className="show-workspace__lineup-preview">
-          <LineupActions performers={show.performers} showId={show.id} showName={show.name} onAnnounce={() => setAnnounceOpen(true)} />
+          <LineupActions performers={show.performers} hosts={hostFaces} showId={show.id} showName={show.name} onAnnounce={() => setAnnounceOpen(true)} />
           {show.performers.length ? <div className="show-workspace__people">{show.performers.map(performer => <LineupPreview key={performer.id} performer={performer} onOpen={() => jumpToSection('performers', performer.id)} />)}</div> : <p>Build the lineup for this show.</p>}
           <button className="btn btn--secondary btn--sm" onClick={() => jumpToSection('performers')}>{show.performers.length ? 'Edit lineup / add performer' : 'Add performers'}</button>
         </div>}
@@ -1586,7 +1590,7 @@ export function ShowDetail({
           </div>
         </Modal>
       )}
-      {announceOpen && <AnnouncePost show={show} onClose={() => setAnnounceOpen(false)} />}
+      {announceOpen && <AnnouncePost show={show} onClose={() => setAnnounceOpen(false)} onUpdate={handleUpdate} />}
 
       {confirmDialog}
     </div>

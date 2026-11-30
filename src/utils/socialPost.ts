@@ -8,11 +8,19 @@
  * post does. Anyone with no handle saved is named rather than silently dropped,
  * because a missing tag is only noticed by the person who was missed. The room
  * is tagged the same way, and a venue with no handle is said to be untagged.
+ * The venue's tag is the one the post cannot go without: the post screen will
+ * not copy a caption until it has one.
  *
  * Surprise guests are the one deliberate exception: a post is the most public
  * thing the app writes, and naming or tagging them in it is the spoiler the
  * flag exists to prevent. They are left out of the caption, the tags and the
  * untagged list, and reported separately so the producer can see why.
+ *
+ * A surprise guest who is also typed in as a host is named as the host: the
+ * Host field is the later, more particular instruction. They stay off the bill
+ * and are not handed the handle saved on their booking, and neither note
+ * mentions them: "left off" would be untrue beside "Hosted by", and "no handle
+ * saved" would send the producer to tag someone they are keeping quiet.
  */
 
 import type { Artist, Performer, Show } from '../types';
@@ -48,6 +56,12 @@ export interface SocialPost {
   unreadVenueSocial: string | null;
   /** Surprise guests, left out of all of the above on purpose. */
   withheld: string[];
+  /**
+   * Whether the post tags the venue: by its Instagram, or by a handle typed
+   * into its name. A post has to, so the post screen holds the copy buttons
+   * until it does, whether or not a venue is named.
+   */
+  venueTagged: boolean;
 }
 
 /** A host as the post names them: who, and the handle to tag them by. */
@@ -153,6 +167,25 @@ export function untaggedVenue(show: Show): string | null {
   return name && venueTags(show).length === 0 ? name : null;
 }
 
+/** Names as the file matches them everywhere: trimmed, and whatever the case. */
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+/** The names kept for a surprise, among the performers and the artists. */
+function surpriseNames(show: Show): Set<string> {
+  return new Set(surpriseGuests([...show.performers, ...(show.artists ?? [])]).map((person) => nameKey(person.name)));
+}
+
+/**
+ * Who the post leaves off as a surprise. Not a guest the Host fields name:
+ * the caption says "Hosted by" them, so they were not left off.
+ */
+function withheldNames(show: Show): string[] {
+  const hosting = new Set(postedHosts(show).map((host) => nameKey(host.name)));
+  return surpriseGuests([...show.performers, ...(show.artists ?? [])])
+    .map((person) => person.name.trim())
+    .filter((name) => name && !hosting.has(nameKey(name)));
+}
+
 /** "Hosted by …", one host or two, each with their handle when there is one to tag. */
 export function hostLine(show: Show): string | null {
   const hosts = postedHosts(show);
@@ -199,14 +232,15 @@ export function postTags(show: Show): string[] {
 /**
  * Who in the post has no handle saved, so you know who to chase: a host
  * first, then the bill. A host who is also performing is on the bill, and
- * is listed there.
+ * is listed there. A host who is also a surprise guest is not listed at all.
  */
 export function untaggedNames(show: Show): string[] {
   const billed = billedFrom(show);
-  const billedNames = new Set(billed.map((person) => person.name.trim().toLowerCase()));
+  const billedNames = new Set(billed.map((person) => nameKey(person.name)));
+  const secret = surpriseNames(show);
   return [
     ...postedHosts(show)
-      .filter((host) => !host.handle && !billedNames.has(host.name.toLowerCase()))
+      .filter((host) => !host.handle && !billedNames.has(nameKey(host.name)) && !secret.has(nameKey(host.name)))
       .map((host) => host.name),
     ...billed.filter((person) => !toHandle(person.socialMedia)).map((person) => person.name),
   ];
@@ -260,15 +294,13 @@ export function buildSocialPost(show: Show): SocialPost {
     lines.push(tags.join(' '));
   }
 
-  const withheld = surpriseGuests([...show.performers, ...(show.artists ?? [])])
-    .map((person) => person.name.trim())
-    .filter(Boolean);
   return {
     text: lines.join('\n'),
     tags,
     untagged: untaggedNames(show),
     untaggedVenue: untaggedVenue(show),
     unreadVenueSocial: unreadVenueSocial(show),
-    withheld,
+    withheld: withheldNames(show),
+    venueTagged: venueTags(show).length > 0,
   };
 }
