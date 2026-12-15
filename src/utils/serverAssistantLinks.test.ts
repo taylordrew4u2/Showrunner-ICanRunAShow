@@ -36,6 +36,12 @@ beforeEach(async () => {
 });
 afterEach(() => { connection.db?.close(); rmSync(dir, { recursive: true, force: true }); });
 
+// The fixtures are dated: the show is on 4 December 2026 and has to still be
+// upcoming, whatever day the suite runs. Only the clock is pinned — the
+// database and the handlers keep their real timers.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T12:00:00Z') }); });
+afterEach(() => { vi.useRealTimers(); });
+
 const db = () => connection.db!;
 const run = (sql: string, ...args: (string | number | null)[]) => db().execute({ sql, args });
 type Result = Record<string, unknown> & { url: string; revision: string };
