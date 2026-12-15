@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripShowMediaForTrash, MAX_TRASH_ITEMS } from './trash';
+import { stripShowMediaForTrash, makeTrashItem, restoreIntoList, MAX_TRASH_ITEMS } from './trash';
 import type { Show } from '../types';
 
 const dataUrl = 'data:audio/mpeg;base64,' + 'A'.repeat(500);
@@ -88,5 +88,53 @@ describe('stripShowMediaForTrash', () => {
   it('exports a sane trash cap', () => {
     expect(MAX_TRASH_ITEMS).toBeGreaterThan(0);
     expect(MAX_TRASH_ITEMS).toBeLessThanOrEqual(50);
+  });
+});
+
+describe('restoring a show to where it was', () => {
+  const list = (...ids: string[]): Show[] => ids.map((id) => ({ ...makeShow(), id }));
+  const ids = (shows: Show[]) => shows.map((s) => s.id);
+  const without = (shows: Show[], id: string) => shows.filter((s) => s.id !== id);
+
+  it('puts a show back between the shows it sat between', () => {
+    const shows = list('a', 'b', 'c');
+    const item = makeTrashItem(shows[1], shows, 't1', 'now');
+    expect(ids(restoreIntoList(item, without(shows, 'b')))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('puts the first and the last show back at the ends', () => {
+    const shows = list('a', 'b', 'c');
+    const first = makeTrashItem(shows[0], shows, 't1', 'now');
+    const last = makeTrashItem(shows[2], shows, 't2', 'now');
+    expect(ids(restoreIntoList(first, without(shows, 'a')))).toEqual(['a', 'b', 'c']);
+    expect(ids(restoreIntoList(last, without(shows, 'c')))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('falls back to the show above when the one below is gone too', () => {
+    const shows = list('a', 'b', 'c');
+    const item = makeTrashItem(shows[1], shows, 't1', 'now');
+    expect(ids(restoreIntoList(item, list('a')))).toEqual(['a', 'b']);
+  });
+
+  it('leads the list when neither neighbour is left, or none was recorded', () => {
+    const shows = list('a', 'b', 'c');
+    const item = makeTrashItem(shows[1], shows, 't1', 'now');
+    expect(ids(restoreIntoList(item, list('x', 'y')))).toEqual(['b', 'x', 'y']);
+    expect(ids(restoreIntoList({ id: 't', type: 'show', data: shows[1], deletedAt: 'now' }, list('x')))).toEqual(['b', 'x']);
+  });
+
+  it('does not duplicate a show that is already back', () => {
+    const shows = list('a', 'b');
+    const item = makeTrashItem(shows[1], shows, 't1', 'now');
+    expect(restoreIntoList(item, shows)).toBe(shows);
+  });
+
+  it('gives the show back unchanged', () => {
+    const show = makeShow();
+    show.performers[0].walkOnMusic = 'media:abc123';
+    show.artists[0].walkOnMusic = 'media:bea#1';
+    show.schedule[0].music = 'media:cue#1';
+    const item = makeTrashItem(show, [show], 't1', 'now');
+    expect(restoreIntoList(item, [])).toEqual([show]);
   });
 });

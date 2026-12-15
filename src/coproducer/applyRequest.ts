@@ -36,7 +36,7 @@ import { reconcileRolodexProfiles, syncShowsWithRolodex } from '../utils/rolodex
 import { healSettings } from '../utils/secure-storage';
 import { normalizeComicSettings } from '../utils/sharedComicSettings';
 import { stripLegacySettingsMedia, stripLegacyShowMedia } from '../utils/stripMedia';
-import { MAX_TRASH_ITEMS, stripShowMediaForTrash } from '../utils/trash';
+import { MAX_TRASH_ITEMS, makeTrashItem, restoreIntoList } from '../utils/trash';
 import { describeConflict, diffSettings, diffShow, visibleText, type DiffContext } from './diff';
 import { knownPeople, newPeopleProblems, ownerRefusal } from './newComics';
 import { groupKeyForSettings, groupKeyForShow, sameMeaning, sameValue, seg } from './paths';
@@ -699,7 +699,7 @@ export function planEdit(payload: EditPayload, state: OwnerState, ctx: PlanConte
           continue;
         }
         // The owner's own copy goes back, its real viewer link included.
-        shows = [trashed.data, ...shows];
+        shows = restoreIntoList(trashed, shows);
         restored.add(edit.showId);
         continue;
       }
@@ -739,10 +739,11 @@ export function planEdit(payload: EditPayload, state: OwnerState, ctx: PlanConte
     if (!sameMeaning(viewOfShow(current, ctx.index), edit.base)) {
       conflicts.push({ groupKey: groupKeyForShow(edit.showId), key: 'show', path: [], label: 'Changed since they asked to delete it', asked: 'As it was', now: 'Changed', proposed: 'Deleted' });
     }
+    const trashedItem = makeTrashItem(current, shows, ctx.trashId(edit.showId), ctx.now);
     shows = shows.filter((_, i) => i !== at);
     // As the owner's own delete does: the show goes to Recently deleted, and
     // its id on the record of shows deleted on purpose.
-    trashAdded.unshift({ id: ctx.trashId(edit.showId), type: 'show', data: stripShowMediaForTrash(current), deletedAt: ctx.now });
+    trashAdded.unshift(trashedItem);
     deletedIds.unshift(edit.showId);
   }
 
