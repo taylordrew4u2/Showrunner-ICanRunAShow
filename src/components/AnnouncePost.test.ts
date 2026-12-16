@@ -71,26 +71,26 @@ describe('what the post screen says about a host who is also a surprise guest', 
   const withheldNote = (html: string) => /<p class="announce__withheld">.*?<span>(.*?)<\/span><\/p>/s.exec(html)?.[1] ?? null;
   const secret = { id: 'g1', name: 'Secret', surpriseGuest: true };
 
-  it('names them as host without saying they were left off or have no handle', () => {
+  it('does not name them as host, and says they were left off', () => {
     const html = render({ venueSocial: '@thecellarroom', host: 'Secret', performers: [secret] });
-    expect(html).toContain('Hosted by Secret');
-    expect(withheldNote(html)).toBeNull();
+    expect(html).not.toContain('Hosted by');
+    expect(withheldNote(html)).toBe('Left off as a surprise guest: Secret.');
     expect(note(html)).toBeNull();
   });
 
   it('says the same for someone marked hosting on the older hosts list', () => {
     const html = render({ venueSocial: '@thecellarroom', hosts: [{ id: 'h1', name: ' secret ', isHosting: true }], performers: [secret] });
-    expect(html).toContain('Hosted by secret');
-    expect(withheldNote(html)).toBeNull();
+    expect(html).not.toContain('Hosted by');
+    expect(withheldNote(html)).toBe('Left off as a surprise guest: Secret.');
     expect(note(html)).toBeNull();
   });
 
-  it('still says who else was left off', () => {
+  it('says who else was left off with them', () => {
     const html = render({
       venueSocial: '@thecellarroom', host: 'Secret',
       performers: [secret, { id: 'g2', name: 'Rae Sun', surpriseGuest: true }],
     });
-    expect(withheldNote(html)).toBe('Left off as a surprise guest: Rae Sun.');
+    expect(withheldNote(html)).toBe('Left off as surprise guests: Secret, Rae Sun.');
     expect(note(html)).toBeNull();
   });
 });
