@@ -130,6 +130,18 @@ describe('public website lineup boundary', () => {
     const secret = publicWebsiteShow({ ...fixture(), hostSocial: '@secretguesthandle', coHost: 'Dev Okonjo' });
     expect(secret.hosts).toEqual([{ name: 'Dev Okonjo' }]);
     expect(JSON.stringify(secret)).not.toMatch(/Secret Guest Identity|secretguesthandle/);
+
+    // The same for a surprise guest among the artists, and for one known only by the Rolodex entry.
+    const artist = publicWebsiteShow({
+      ...fixture(), performers: [], host: 'Jo Park', coHost: 'Hidden Act', coHostSocial: '@hiddenact',
+      artists: [{ id: 'a1', name: 'hidden act', surpriseGuest: true }] as never,
+    });
+    expect(artist.hosts).toEqual([{ name: 'Jo Park' }]);
+    const linked = publicWebsiteShow({
+      ...fixture(), host: 'Mister Hidden', hostSocial: '@hiddenact', hostComicId: 'c9', coHost: undefined,
+      performers: [{ id: 'g9', name: 'Hidden Act', comicId: 'c9', surpriseGuest: true }] as never,
+    });
+    expect(linked.hosts).toBeUndefined();
     expect(publicWebsiteShow({ ...fixture(), host: '' })).not.toHaveProperty('hosts');
   });
 

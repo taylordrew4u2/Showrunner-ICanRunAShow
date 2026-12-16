@@ -3,7 +3,7 @@ import { matchKnownName } from './cuePerformer';
 import type { SessionCredentials } from './session-vault';
 import { isReviewMode, ReviewModeBlockedError } from '../coproducer/reviewMode';
 import { cuePerformerName, resolveCuePerformer } from './soundboard';
-import { billedPerformers, isSurpriseGuest, SURPRISE_GUEST_LABEL, surpriseGuests } from './surpriseGuests';
+import { billedPerformers, isSurpriseGuest, SURPRISE_GUEST_LABEL, surpriseGuests, surpriseHostTest } from './surpriseGuests';
 import type { ColorScheme } from './theme';
 import type { ViewerPlayback, ViewerTrack } from './viewerAudio';
 import type { Performer, ScheduleItem, Show } from '../types';
@@ -319,13 +319,13 @@ export function publicLineup(performers: Performer[]): NonNullable<LiveViewPaylo
  * The hosts the viewer link may name before the show, with their handles.
  *
  * A host is as public as the bill: the post names them too. The one held
- * back is a host who is also on the bill as a surprise guest, whose name
- * here would be the spoiler the lineup above leaves out.
+ * back is a host who is also a surprise guest, among the performers or the
+ * artists, whose name here would be the spoiler the lineup above leaves out.
  */
-export function publicHosts(show: Pick<Show, 'performers'> & HostFields): NonNullable<LiveViewPayload['hosts']> {
-  const secret = new Set(surpriseGuests(show.performers).map((guest) => guest.name.trim().toLowerCase()));
+export function publicHosts(show: Pick<Show, 'performers'> & Partial<Pick<Show, 'artists'>> & HostFields): NonNullable<LiveViewPayload['hosts']> {
+  const secret = surpriseHostTest(show);
   return showHosts(show)
-    .filter((host) => !secret.has(host.name.toLowerCase()))
+    .filter((host) => !secret(host))
     .map((host) => ({
       name: host.name,
       handle: hostHandle(host) ?? undefined,

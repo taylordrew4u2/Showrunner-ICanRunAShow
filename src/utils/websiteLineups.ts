@@ -1,7 +1,7 @@
 import type { Show, ShowStatus } from '../types';
 import { hostHandle, showHosts } from './showHosts';
 import { socialLink } from './social';
-import { billedPerformers, surpriseGuests } from './surpriseGuests';
+import { billedPerformers, surpriseHostTest } from './surpriseGuests';
 
 /** The deliberately small, public bill. No producer data belongs in this type. */
 export interface WebsiteShow {
@@ -86,12 +86,12 @@ export function parseWebsiteShow(value: unknown): WebsiteShow {
 
 /**
  * The hosts the website may name, as the viewer link and the post name them.
- * A host who is also on the bill as a surprise guest is held back: their name
+ * A host who is also a surprise guest, performer or artist, is held back: their name
  * here would be the spoiler the lineup leaves out.
  */
 function websiteHosts(show: Show): NonNullable<WebsiteShow['hosts']> {
-  const secret = new Set(surpriseGuests(show.performers ?? []).map(guest => guest.name.trim().toLowerCase()));
-  return showHosts(show).filter(host => !secret.has(host.name.toLowerCase())).map(host => {
+  const secret = surpriseHostTest(show);
+  return showHosts(show).filter(host => !secret(host)).map(host => {
     const handle = hostHandle(host);
     let link: string | null = null;
     try { link = host.social ? profileLink(socialLink(host.social)) : null; } catch { /* An unsafe link is never published. */ }

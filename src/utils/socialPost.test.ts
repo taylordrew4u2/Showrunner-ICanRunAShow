@@ -289,6 +289,22 @@ describe('a post whose host is also flagged as a surprise guest', () => {
     expect(post.withheld).toEqual(['Secret']);
   });
 
+  it('knows them when only the spacing of the name differs', () => {
+    const post = buildSocialPost(show({ host: 'Rae  Sun', performers: guests }));
+    expect(post.text).not.toMatch(/Hosted by|Rae/);
+    expect(post.untagged).toEqual([]);
+    expect(post.withheld).toEqual(['secret', 'Rae Sun']);
+  });
+
+  it('still says a host was left off when their booking has no name to say', () => {
+    const post = buildSocialPost(show({
+      host: 'Jo Park', hostComicId: 'c9',
+      performers: [{ id: 'g1', name: '  ', comicId: 'c9', surpriseGuest: true }],
+    }));
+    expect(post.text).not.toContain('Hosted by');
+    expect(post.withheld).toEqual(['Jo Park']);
+  });
+
   it('says a guest booked twice only once', () => {
     const post = buildSocialPost(show({
       performers: [{ id: 'g1', name: 'Secret', surpriseGuest: true }],

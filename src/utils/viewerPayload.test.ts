@@ -83,6 +83,19 @@ describe('the pre-show viewer payload', () => {
     expect(JSON.stringify(payload)).not.toMatch(/Secret|secretguest/);
   });
 
+  it('holds back a host who is a surprise guest among the artists, or by their Rolodex entry', () => {
+    const artist = fullShow({
+      host: 'Secret', hostSocial: '@secretguest', coHost: undefined, performers: [],
+      artists: [{ id: 'a1', name: 'secret', surpriseGuest: true }] as never,
+    });
+    expect(scheduledViewerPayload(artist, undefined).hosts).toBeUndefined();
+    const linked = fullShow({
+      host: 'Mister Secret', hostSocial: '@secretguest', hostComicId: 'c9', coHost: undefined,
+      performers: [fullPerformer({ name: 'Secret', comicId: 'c9', surpriseGuest: true })],
+    });
+    expect(JSON.stringify(scheduledViewerPayload(linked, undefined))).not.toMatch(/Secret|secretguest/);
+  });
+
   it('keeps surprise guests and the link secrets out of it', () => {
     const show = fullShow({ performers: [fullPerformer({ name: 'Secret', surpriseGuest: true })] });
     const json = JSON.stringify(scheduledViewerPayload(show, 'Hi'));

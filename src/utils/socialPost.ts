@@ -26,7 +26,7 @@ import type { Artist, Performer, Show } from '../types';
 import { formatShowTime, parseShowDate } from './showDate';
 import { hostHandle, joinHosts, showHosts } from './showHosts';
 import { toHandle } from './social';
-import { billedPerformers, surpriseGuests } from './surpriseGuests';
+import { billedPerformers, surpriseGuests, surpriseHostTest } from './surpriseGuests';
 
 // Where every caller already imports it from.
 export { toHandle };
@@ -84,20 +84,26 @@ function postedHosts(show: Show): PostedHost[] {
   const billed = billedFrom(show);
   const onBill = (name: string) =>
     toHandle(billed.find((p) => p.name.trim().toLowerCase() === name.toLowerCase())?.socialMedia);
-  const guests = surpriseGuests([...show.performers, ...(show.artists ?? [])]);
-  const secretNames = new Set(guests.map((guest) => nameKey(guest.name)));
-  const secretIds = new Set(guests.map((guest) => guest.comicId).filter(Boolean));
-  const secret = (name: string, comicId?: string) =>
-    secretNames.has(nameKey(name)) || (comicId !== undefined && secretIds.has(comicId));
+  const secret = surpriseHostTest(show);
   const named = showHosts(show);
   if (named.length > 0) {
     return named
-      .filter((host) => !secret(host.name, host.comicId))
+      .filter((host) => !secret(host))
       .map((host) => ({ name: host.name, handle: hostHandle(host) ?? onBill(host.name) }));
   }
   return (show.hosts ?? [])
-    .filter((h) => h.isHosting && h.name.trim() && !secret(h.name))
+    .filter((h) => h.isHosting && h.name.trim() && !secret(h))
     .map((h) => ({ name: h.name.trim(), handle: onBill(h.name.trim()) }));
+}
+
+/** The hosts the post keeps quiet, as the Host fields have them. */
+function hiddenHosts(show: Show): { name: string; comicId?: string }[] {
+  const secret = surpriseHostTest(show);
+  const named: { name: string; comicId?: string }[] = showHosts(show);
+  const hosting = named.length > 0
+    ? named
+    : (show.hosts ?? []).filter((h) => h.isHosting && h.name.trim()).map((h) => ({ name: h.name.trim() }));
+  return hosting.filter((host) => secret(host));
 }
 
 /**
@@ -178,19 +184,24 @@ export function untaggedVenue(show: Show): string | null {
   return name && venueTags(show).length === 0 ? name : null;
 }
 
-/** Names as the file matches them everywhere: trimmed, and whatever the case. */
-const nameKey = (name: string) => name.trim().toLowerCase();
+/** Names as the file matches them everywhere: trimmed, and whatever the case or the spacing. */
+const nameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /**
  * Who the post leaves off as a surprise, each said once: a guest booked as
  * both a performer and an artist, or who is also the host, is one person.
+ * A host kept quiet whose booking carries another name, or none, is said by
+ * the name in the Host field, so no host goes missing without a reason.
  */
 function withheldNames(show: Show): string[] {
+  const guests = surpriseGuests([...show.performers, ...(show.artists ?? [])]).filter((guest) => guest.name.trim());
+  const said = new Set(guests.map((guest) => guest.comicId).filter(Boolean));
+  const hosts = hiddenHosts(show).filter((host) => !(host.comicId && said.has(host.comicId)));
   const seen = new Set<string>();
-  return surpriseGuests([...show.performers, ...(show.artists ?? [])])
+  return [...guests, ...hosts]
     .map((person) => person.name.trim())
     .filter((name) => {
-      if (!name || seen.has(nameKey(name))) return false;
+      if (seen.has(nameKey(name))) return false;
       seen.add(nameKey(name));
       return true;
     });
