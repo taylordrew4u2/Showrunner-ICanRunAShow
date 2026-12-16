@@ -30,6 +30,26 @@ export function surpriseGuests<T extends Flagged>(people: T[]): T[] {
   return people.filter((person) => isSurpriseGuest(person));
 }
 
+type Booked = Pick<Performer, 'name' | 'comicId' | 'surpriseGuest'>;
+
+/**
+ * Whether a host is one of the show's surprise guests, among its performers
+ * and its artists: the Rolodex entry both were picked from, or the same name
+ * as the Rolodex reads names, whatever the case or the spacing.
+ *
+ * Everything public asks this before naming a host. "Hosted by" a surprise
+ * guest is the same spoiler as their line on the bill.
+ */
+export function surpriseHostTest(
+  show: { performers?: Booked[]; artists?: Booked[] },
+): (host: { name: string; comicId?: string }) => boolean {
+  const key = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+  const guests = surpriseGuests([...(show.performers ?? []), ...(show.artists ?? [])]);
+  const names = new Set(guests.map((guest) => key(guest.name)).filter(Boolean));
+  const ids = new Set(guests.map((guest) => guest.comicId).filter(Boolean));
+  return (host) => names.has(key(host.name)) || (!!host.comicId && ids.has(host.comicId));
+}
+
 /**
  * Move someone one place up or down among the people on their own tab.
  *

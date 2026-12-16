@@ -16,18 +16,17 @@
  * flag exists to prevent. They are left out of the caption, the tags and the
  * untagged list, and reported separately so the producer can see why.
  *
- * A surprise guest who is also typed in as a host is named as the host: the
- * Host field is the later, more particular instruction. They stay off the bill
- * and are not handed the handle saved on their booking, and neither note
- * mentions them: "left off" would be untrue beside "Hosted by", and "no handle
- * saved" would send the producer to tag someone they are keeping quiet.
+ * A surprise guest who is also a host is kept just as quiet: "Hosted by" them
+ * is the same spoiler one line up. They are left off the host line and the
+ * tags, are not chased for a handle, and are listed once with everyone else
+ * the post left off. A second host who is nobody's surprise is still named.
  */
 
 import type { Artist, Performer, Show } from '../types';
 import { formatShowTime, parseShowDate } from './showDate';
 import { hostHandle, joinHosts, showHosts } from './showHosts';
 import { toHandle } from './social';
-import { billedPerformers, surpriseGuests } from './surpriseGuests';
+import { billedPerformers, surpriseGuests, surpriseHostTest } from './surpriseGuests';
 
 // Where every caller already imports it from.
 export { toHandle };
@@ -77,16 +76,34 @@ interface PostedHost {
  * Rolodex or typed beside the name. A host with none saved still gets the
  * handle they carry on the bill, when they are performing too. With nobody in
  * the Host fields, whoever is marked hosting on the older hosts list.
+ *
+ * Never a host who is also a surprise guest: matched to the guest by the
+ * Rolodex entry both were picked from, or by name.
  */
 function postedHosts(show: Show): PostedHost[] {
   const billed = billedFrom(show);
   const onBill = (name: string) =>
     toHandle(billed.find((p) => p.name.trim().toLowerCase() === name.toLowerCase())?.socialMedia);
+  const secret = surpriseHostTest(show);
   const named = showHosts(show);
-  if (named.length > 0) return named.map((host) => ({ name: host.name, handle: hostHandle(host) ?? onBill(host.name) }));
+  if (named.length > 0) {
+    return named
+      .filter((host) => !secret(host))
+      .map((host) => ({ name: host.name, handle: hostHandle(host) ?? onBill(host.name) }));
+  }
   return (show.hosts ?? [])
-    .filter((h) => h.isHosting && h.name.trim())
+    .filter((h) => h.isHosting && h.name.trim() && !secret(h))
     .map((h) => ({ name: h.name.trim(), handle: onBill(h.name.trim()) }));
+}
+
+/** The hosts the post keeps quiet, as the Host fields have them. */
+function hiddenHosts(show: Show): { name: string; comicId?: string }[] {
+  const secret = surpriseHostTest(show);
+  const named: { name: string; comicId?: string }[] = showHosts(show);
+  const hosting = named.length > 0
+    ? named
+    : (show.hosts ?? []).filter((h) => h.isHosting && h.name.trim()).map((h) => ({ name: h.name.trim() }));
+  return hosting.filter((host) => secret(host));
 }
 
 /**
@@ -167,23 +184,27 @@ export function untaggedVenue(show: Show): string | null {
   return name && venueTags(show).length === 0 ? name : null;
 }
 
-/** Names as the file matches them everywhere: trimmed, and whatever the case. */
-const nameKey = (name: string) => name.trim().toLowerCase();
-
-/** The names kept for a surprise, among the performers and the artists. */
-function surpriseNames(show: Show): Set<string> {
-  return new Set(surpriseGuests([...show.performers, ...(show.artists ?? [])]).map((person) => nameKey(person.name)));
-}
+/** Names as the file matches them everywhere: trimmed, and whatever the case or the spacing. */
+const nameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /**
- * Who the post leaves off as a surprise. Not a guest the Host fields name:
- * the caption says "Hosted by" them, so they were not left off.
+ * Who the post leaves off as a surprise, each said once: a guest booked as
+ * both a performer and an artist, or who is also the host, is one person.
+ * A host kept quiet whose booking carries another name, or none, is said by
+ * the name in the Host field, so no host goes missing without a reason.
  */
 function withheldNames(show: Show): string[] {
-  const hosting = new Set(postedHosts(show).map((host) => nameKey(host.name)));
-  return surpriseGuests([...show.performers, ...(show.artists ?? [])])
+  const guests = surpriseGuests([...show.performers, ...(show.artists ?? [])]).filter((guest) => guest.name.trim());
+  const said = new Set(guests.map((guest) => guest.comicId).filter(Boolean));
+  const hosts = hiddenHosts(show).filter((host) => !(host.comicId && said.has(host.comicId)));
+  const seen = new Set<string>();
+  return [...guests, ...hosts]
     .map((person) => person.name.trim())
-    .filter((name) => name && !hosting.has(nameKey(name)));
+    .filter((name) => {
+      if (seen.has(nameKey(name))) return false;
+      seen.add(nameKey(name));
+      return true;
+    });
 }
 
 /** "Hosted by …", one host or two, each with their handle when there is one to tag. */
@@ -232,15 +253,15 @@ export function postTags(show: Show): string[] {
 /**
  * Who in the post has no handle saved, so you know who to chase: a host
  * first, then the bill. A host who is also performing is on the bill, and
- * is listed there. A host who is also a surprise guest is not listed at all.
+ * is listed there. A host who is also a surprise guest is not a host the
+ * post names, so is not listed at all.
  */
 export function untaggedNames(show: Show): string[] {
   const billed = billedFrom(show);
   const billedNames = new Set(billed.map((person) => nameKey(person.name)));
-  const secret = surpriseNames(show);
   return [
     ...postedHosts(show)
-      .filter((host) => !host.handle && !billedNames.has(nameKey(host.name)) && !secret.has(nameKey(host.name)))
+      .filter((host) => !host.handle && !billedNames.has(nameKey(host.name)))
       .map((host) => host.name),
     ...billed.filter((person) => !toHandle(person.socialMedia)).map((person) => person.name),
   ];
