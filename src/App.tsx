@@ -40,7 +40,7 @@ import {
   type EncryptedShowRow,
   type Snapshot,
 } from './utils/secure-storage';
-import { stripShowMediaForTrash, MAX_TRASH_ITEMS } from './utils/trash';
+import { makeTrashItem, restoreIntoList, MAX_TRASH_ITEMS } from './utils/trash';
 import { stripLegacyShowMedia, stripLegacySettingsMedia } from './utils/stripMedia';
 import { healShow } from './utils/showHealing';
 import { initMediaStore, clearMediaStore } from './utils/mediaStore';
@@ -2073,12 +2073,7 @@ export default function App() {
     // first and cap the trash length. Trash lives in the settings blob, which
     // has a hard request-size ceiling; a full show copy (with base64 audio)
     // can make settings permanently unsavable.
-    const deletedItem = {
-      id: generateId(),
-      type: 'show' as const,
-      data: stripShowMediaForTrash(showToDelete),
-      deletedAt: new Date().toISOString(),
-    };
+    const deletedItem = makeTrashItem(showToDelete, shows, generateId(), new Date().toISOString());
 
     // Anything pushed past the cap is gone for good — it can no longer be
     // restored — so its uploads go with it rather than outliving every trace
@@ -2155,11 +2150,18 @@ export default function App() {
     // A show deleted on this device may already have been restored elsewhere —
     // don't create a duplicate if it's somehow back in the list.
     const current = latestSettingsRef.current;
-    const candidates = latestShowsRef.current.some(s => s.id === item.data.id)
-      ? latestShowsRef.current : [item.data, ...latestShowsRef.current];
+    // Back where it sat in the list, not on top as if it were new.
+    const candidates = restoreIntoList(item, latestShowsRef.current);
     const shared = reconcileRolodexProfiles(current.potentialComics, candidates);
     latestShowsRef.current = shared.shows;
     setShows(shared.shows);
+    // Written now, as a deletion is: the trash entry is about to be saved
+    // away, and a restore lost to a backgrounded tab would leave the show in
+    // neither place.
+    if (session) {
+      writePending(PENDING_SHOWS_KEY, session.username, shared.shows);
+      setHasLocalCopy(true);
+    }
     const updatedSettings = {
       ...current,
       potentialComics: shared.comics,

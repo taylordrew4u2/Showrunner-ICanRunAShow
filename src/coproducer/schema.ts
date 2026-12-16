@@ -242,7 +242,7 @@ const SHOW = object({
 });
 
 const PRODUCER = object({ id: req(ROW_ID), name: req(SHORT), role: req(SHORT) });
-const DELETED_ITEM = object({ id: req(ROW_ID), type: req(oneOf(['show'])), data: req(SHOW), deletedAt: req(TIMESTAMP) });
+const DELETED_ITEM = object({ id: req(ROW_ID), type: req(oneOf(['show'])), data: req(SHOW), deletedAt: req(TIMESTAMP), prevId: SHOW_ID, nextId: SHOW_ID });
 const COMIC = object({
   id: req(ROW_ID),
   name: req(SHORT),

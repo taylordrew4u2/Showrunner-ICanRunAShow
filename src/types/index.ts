@@ -374,6 +374,13 @@ export interface DeletedItem {
   type: 'show';
   data: Show;
   deletedAt: string;
+  /**
+   * Where the show sat in the list: the shows directly above and below it
+   * when it was deleted. Restoring puts it back between them, not on top as
+   * if it were new. Absent on entries made before this was recorded.
+   */
+  prevId?: string;
+  nextId?: string;
 }
 
 /** A contract PDF the producer has uploaded, stored like any other media. */

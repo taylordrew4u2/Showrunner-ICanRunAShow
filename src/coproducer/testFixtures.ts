@@ -191,6 +191,8 @@ export function fullSettings(over: Partial<AppSettings> = {}): Required<AppSetti
       viewerKey: FIXTURE_SECRETS.trashViewerKey,
     }),
     deletedAt: '2026-06-01T10:00:00.000Z',
+    prevId: 'show-above',
+    nextId: 'show-below',
   };
   // Every field a co-producer is served. The sample mark is not one (schema.ts).
   const comic: Required<Omit<PotentialComic, 'fromSample'>> = {

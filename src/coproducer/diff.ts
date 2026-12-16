@@ -457,7 +457,7 @@ const SETTINGS_LISTS: ReadonlyMap<string, ListSpec> = new Map<string, ListSpec>(
     label: fixed('Recently deleted'),
     idKey: 'id',
     title: trashName,
-    fields: table({ data: IGNORED, type: IGNORED, deletedAt: IGNORED, id: IGNORED }),
+    fields: table({ data: IGNORED, type: IGNORED, deletedAt: IGNORED, id: IGNORED, prevId: IGNORED, nextId: IGNORED }),
     added: 'Moved to Recently deleted',
     addedFields: false,
     removed: (row, ctx) => {

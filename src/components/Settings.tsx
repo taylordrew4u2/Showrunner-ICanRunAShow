@@ -629,8 +629,8 @@ export function Settings({
             <div className="settings__details-body">
               <PendingInline groupKey="settings:trash" />
               <p className="settings__hint">
-                Deleted shows are kept here so you can put them back. Walk-on audio isn't kept, so a
-                restored show comes back without it.
+                Deleted shows are kept here so you can put them back. A restored show comes back
+                exactly as it was, in the same place in your list.
               </p>
 
               {trash.length === 0 ? (
