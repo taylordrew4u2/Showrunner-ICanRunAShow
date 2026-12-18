@@ -1627,7 +1627,7 @@ html {
    320px phone. The tab itself stays a 44px+ target; only the caption under
    the icon is pinned, the way a native tab bar does it. */
 .bottom-nav__item span {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   white-space: nowrap;
 }
