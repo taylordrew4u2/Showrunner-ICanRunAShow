@@ -174,7 +174,7 @@ test('a launch that cannot reach the account shows the error, not the welcome qu
     : route.fallback());
   await page.reload();
   await expect(page.getByRole('alert')).toContainText("Couldn't load your shows");
-  await expect(page.getByRole('button', { name: 'Get started' })).toHaveCount(0);
+  await expect(page.locator('.onboarding')).toHaveCount(0);
   // Signal returns: the account is fetched without a hand refresh.
   await page.unroute('**/api/shows');
   await page.evaluate(() => window.dispatchEvent(new Event('online')));

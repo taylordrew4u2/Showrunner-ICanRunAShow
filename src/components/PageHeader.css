@@ -43,6 +43,13 @@
   outline-offset: 2px;
 }
 
+/* Below 900px the tab bar is on screen (above it, it is a menu that opens). */
+@media (max-width: 899px) {
+  .page-header__back--tab-root {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .page-header__back {
     min-height: var(--tap-min);

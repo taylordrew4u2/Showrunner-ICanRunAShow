@@ -132,6 +132,7 @@ export function MusicLibrary({ tracks, shows, trash, onChange, onBack }: MusicLi
         subtitle="Upload a track once and it's in every show's DJ list — this one and every one after it."
         onBack={onBack}
         backLabel="Shows"
+        tabRoot
         actions={
           /* Not while the library is empty: the empty state below carries the
              same button, sitting with the sentence that explains what it does.

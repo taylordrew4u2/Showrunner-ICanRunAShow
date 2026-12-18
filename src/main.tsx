@@ -13,12 +13,21 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { applyColorScheme, loadColorScheme } from './utils/theme'
 import { registerAppUpdates } from './utils/appUpdate'
 import { sharedLinkRoute } from './utils/sharedLink'
-import { holdInstallPrompt } from './utils/installPrompt'
+import { holdInstallPrompt, isStandalone } from './utils/installPrompt'
+import { holdInstalledAppStill } from './utils/appShell'
+import { startSystemBack } from './utils/backStack'
 import { markOpenDialogs } from './utils/modalOpen'
 import { isCoproducePath, movingToReviewOrigin } from './coproducer/boot'
 
 // Apply the saved color scheme before the first paint to avoid a flash.
 applyColorScheme(loadColorScheme())
+
+// Opened from the home screen or in the iOS shell: no pinch or double-tap
+// zoom. A browser tab keeps both.
+holdInstalledAppStill(isStandalone())
+
+// The phone's Back goes up a screen instead of out of the app.
+startSystemBack()
 
 // Chrome offers the install once per page load, usually before sign-in is
 // done and the banner that offers it exists. Held from here until then.

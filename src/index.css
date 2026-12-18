@@ -125,6 +125,14 @@ body {
   overscroll-behavior-y: contain;
 }
 
+/* Installed (see utils/appShell): pictures are part of the screen, not page
+   content to press and hold for "Save image" or drag off as a ghost. Files
+   the app hands over have their own buttons. */
+.app-installed img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
 /* Native press feedback on touch: controls dim and shrink slightly under the
    finger instead of relying on hover states that don't exist on touch. */
 @media (pointer: coarse) {

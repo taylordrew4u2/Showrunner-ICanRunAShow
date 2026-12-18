@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BACK_LEVEL, useSystemBack } from '../utils/backStack';
 import type { Performer, PotentialComic, ScheduleItem } from '../types';
 import { generateId } from '../utils/id';
 import { importScheduleFromFile, parseScheduleManually } from '../utils/aiExtractor';
@@ -98,6 +99,8 @@ export function AIImportFlow({
       cancelledRef.current = true;
     };
   }, []);
+
+  useSystemBack(true, onClose, BACK_LEVEL.dialog);
 
   useEffect(() => {
     // Take the keyboard in with the sheet, and hand it back when the sheet

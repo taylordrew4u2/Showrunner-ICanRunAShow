@@ -37,7 +37,7 @@ export async function signIn(page: Page, username: string, password: string): Pr
 /** Walk the first-run questions, choosing a show type where one is required. */
 export async function completeOnboarding(page: Page): Promise<void> {
   const nav = page.locator('.app-main');
-  const ADVANCE = 'button:text-matches("^(Next|Continue|Skip|Get started|Done|Finish)$", "i")';
+  const ADVANCE = 'button:text-matches("^(Next|Continue|Skip|Done|Finish)$", "i")';
 
   // Sign-in is asynchronous — key derivation, then a first load — so the next
   // screen is not on the page the instant the button is clicked. Waiting for

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { BACK_LEVEL, useSystemBack } from '../utils/backStack';
 import type { DJSong, MusicTrack, Performer, ScheduleItem } from '../types';
 import { audioEngine } from '../utils/audioEngine';
 import { assignFallbackWalkOns, withFallbackWalkOns } from '../utils/walkOnFallback';
@@ -647,6 +648,10 @@ export function RunShow({
     }
     onClose();
   }
+
+  // The phone's Back is the X: it asks first once the show is under way. A
+  // confirmation that is already up sits above this and takes the Back itself.
+  useSystemBack(true, () => { void requestClose(); }, BACK_LEVEL.overlay);
 
   async function finishShow() {
     const ok = await confirm({

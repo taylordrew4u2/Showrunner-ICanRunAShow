@@ -75,10 +75,8 @@ async function shot(page, name) {
 
 /** Run the first-run onboarding wizard if it's showing. */
 async function onboardIfPresent(page) {
-  const getStarted = page.getByRole('button', { name: 'Get started' });
-  if (!(await getStarted.count())) return;
+  if (!(await page.locator('.onboarding').count())) return;
   log('completing onboarding');
-  await getStarted.click();
   await page.getByRole('button', { name: /^Comedy$/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByPlaceholder(/Late Night Laughs/).fill('Late Night Laughs');
@@ -91,7 +89,7 @@ async function signInOrUp(page) {
   await page.goto(APP_URL, { waitUntil: 'networkidle' });
 
   const inApp = page.locator('.bottom-nav__item', { hasText: 'Shows' }).first();
-  const onboarding = page.getByRole('button', { name: 'Get started' });
+  const onboarding = page.locator('.onboarding');
 
   if (await inApp.count()) return; // restored session
 
@@ -104,7 +102,7 @@ async function signInOrUp(page) {
   // "account not found" while onboarding was still a second away from
   // rendering; a single wait for either outcome cannot get that wrong.
   await page
-    .waitForSelector('.bottom-nav__item, .login__error, button:text-matches("^Get started$")', {
+    .waitForSelector('.bottom-nav__item, .login__error, .onboarding', {
       timeout: 20000,
     })
     .catch(() => {});
