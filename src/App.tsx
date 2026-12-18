@@ -11,6 +11,7 @@ import { ServerNotConfiguredError, onCredentialRefused, type ApiError } from './
 import { applyUpdate, applyUpdateWhenIdle, isUpdateReady, onUpdateReady, registerAutoUpdateSafety } from './utils/appUpdate';
 import { applyColorScheme, loadColorScheme, type ColorScheme } from './utils/theme';
 import { vibrateTap } from './utils/haptics';
+import { BACK_LEVEL, useSystemBack } from './utils/backStack';
 import { getRolodexTerm } from './utils/terminology';
 import { expandOriginFrom } from './utils/expandOrigin';
 import { getComicProfilePatch, hostSocialEdits, reconcileRolodexProfiles, resolvePerformerComic, saveToRolodex, slotReassigned, syncShowsWithRolodex, withoutSampleMark, type RolodexSyncOptions } from './utils/rolodex';
@@ -2768,6 +2769,12 @@ export default function App() {
    * button does, rather than dropping a typed brand name or a paired remote.
    */
   function navigate(id: Exclude<View, 'detail'>) {
+    // Tapping the tab you are on goes to the top of it, as a tab bar does.
+    if (id === view) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+      return;
+    }
     const go = () => {
       if (id === 'list') {
         handleBack();
@@ -2861,6 +2868,14 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, view === 'list' ? listScrollRef.current : 0);
   }, [view, selectedShow?.id]);
+
+  // The phone's Back goes up one screen: a page behind More to More, anything
+  // else to the show list, and from the show list out of the app. Through
+  // navigate, so Settings still asks about unsaved changes.
+  useSystemBack(view !== 'list', () => {
+    const behindMore = view !== 'more' && NAV_ITEMS.some((item) => item.id === 'more' && item.views.includes(view));
+    navigate(behindMore ? 'more' : 'list');
+  }, BACK_LEVEL.screen);
 
   // totalSceneCount retained for future use
 
@@ -2999,7 +3014,6 @@ export default function App() {
         // welcome questions, whose Finish then saved those defaults over the
         // real account. The load error has its own screen instead, above.
         <Onboarding
-          username={session.username}
           onComplete={handleCompleteOnboarding}
           saving={onboardingSaving}
         />
@@ -3674,6 +3688,7 @@ export default function App() {
                   subtitle={`Everyone you might book. Save a ${rolodexTerm.singular.toLowerCase()} once and reuse them across shows — edits sync everywhere.`}
                   onBack={handleBack}
                   backLabel="Shows"
+                  tabRoot
                   actions={(() => {
                     // Everybody filed here who left an address. One message to
                     // the whole book — an availability ask, a new room — is the

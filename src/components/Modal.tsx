@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BACK_LEVEL, useSystemBack } from '../utils/backStack';
 import './Modal.css';
 
 interface ModalProps {
@@ -91,6 +92,9 @@ export function Modal({ onClose, children, labelledBy, label }: ModalProps) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  // The phone's Back dismisses the dialog, as Escape does.
+  useSystemBack(true, onClose, BACK_LEVEL.dialog);
 
   return (
     <div

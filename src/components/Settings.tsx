@@ -299,7 +299,7 @@ export function Settings({
 
   return (
     <div className={`settings${dirty ? ' settings--dirty' : ''}`}>
-      <PageHeader title="Settings" onBack={() => { void leave(onBack); }} backLabel="Shows" />
+      <PageHeader title="Settings" onBack={() => { void leave(onBack); }} backLabel="Shows" tabRoot />
 
       {onColorSchemeChange && (
         <div className="settings__card" data-tour="settings-appearance">

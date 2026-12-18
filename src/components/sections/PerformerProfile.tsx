@@ -15,6 +15,7 @@ import { localConfirm } from '../coproducer/localConfirm';
 import { useComicProfileDraft } from './useComicProfileDraft';
 import { useReview } from '../../coproducer/ReviewContext';
 import { ContactLink } from '../coproducer/ContactLink';
+import { BACK_LEVEL, useSystemBack } from '../../utils/backStack';
 
 interface PerformerProfileProps {
   /** The show this booking is on: co-producer view asks for the headshot and email by it. */
@@ -81,6 +82,7 @@ export function ProfileDrawer({ label, onClose, children }: {
   children: React.ReactNode;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
+  useSystemBack(true, onClose, BACK_LEVEL.drawer);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;

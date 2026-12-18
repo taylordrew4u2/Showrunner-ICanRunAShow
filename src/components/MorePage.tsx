@@ -31,7 +31,7 @@ interface MorePageProps {
 export function MorePage({ destinations, onBack }: MorePageProps) {
   return (
     <div className="page more-page">
-      <PageHeader title="More" onBack={onBack} backLabel="Shows" />
+      <PageHeader title="More" onBack={onBack} backLabel="Shows" tabRoot />
       <div className="more-list">
         {destinations.map((item) => (
           <button key={item.key} className="more-item" data-tour={`more-${item.key}`} onClick={item.onSelect}>

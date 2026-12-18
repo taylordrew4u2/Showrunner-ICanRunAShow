@@ -41,7 +41,7 @@ test.describe('signing in', () => {
     await device.getByRole('button', { name: 'Already have an account? Sign in' }).click();
     await signIn(device, 'producer', PASSWORD);
     await expect(device.locator('.app-main')).toBeVisible();
-    await expect(device.getByRole('button', { name: 'Get started' })).toHaveCount(0);
+    await expect(device.locator('.onboarding')).toHaveCount(0);
     await other.close();
   });
 });
